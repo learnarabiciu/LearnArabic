@@ -1843,6 +1843,14 @@ function renderAdminTeachers(){
               <td style="display:flex;gap:6px;flex-wrap:wrap;">
 
                 <button
+                  class="btn primary small"
+                  onclick="evRateNow('${t.id}')">
+
+                  قيّم الآن
+
+                </button>
+
+                <button
                   class="btn ghost small"
                   onclick="createTeacherDriveFolder('${t.id}')">
 
