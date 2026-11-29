@@ -2860,7 +2860,7 @@ function renderAdminTeacherEval(){
   const tabs=[
     ['score','التقييم الأسبوعي'],
     ['attend','الحضور والبصمة'],
-    ['board','لوحة المتصدّرين'],
+    ['board','التقويم المستمر للمعلمين'],
     ['report',icon('file')+' التقرير الأسبوعي'],
     ['cert',icon('medal')+' الشهادات'],
     ['deduct','الخصومات']
@@ -2890,6 +2890,48 @@ function renderAdminTeacherEval(){
       `).join('')}
 
     </div>
+
+    ${(()=>{
+      const v=new URLSearchParams(location.search).get('tabs')||'grid';
+      const T=[
+        ['score','التقييم الأسبوعي','star'],
+        ['attend','الحضور والبصمة','hand'],
+        ['board','التقويم المستمر للمعلمين','chart'],
+        ['report','التقرير الأسبوعي','file'],
+        ['cert','الشهادات','medal'],
+        ['deduct','الخصومات','x']
+      ];
+      const hide='<style>@media(max-width:700px){.subtabs{display:none!important;}}</style>';
+      if(v==='grid') return hide+`
+        <div class="evtab-grid">
+          ${T.map(([k,l,ic])=>`
+            <button class="evtab-g ${evTab===k?'active':''}" onclick="evGoTab('${k}')">
+              ${icon(ic,22)}<span>${l}</span>
+            </button>`).join('')}
+        </div>`;
+      if(v==='list') return hide+`
+        <div class="evtab-list">
+          ${T.map(([k,l,ic])=>`
+            <button class="evtab-li ${evTab===k?'active':''}" onclick="evGoTab('${k}')">
+              ${icon(ic,18)}<span>${l}</span><i class="evtab-ch">${icon('back',14)}</i>
+            </button>`).join('')}
+        </div>`;
+      if(v==='sheet') return hide+`
+        <div class="evtab-sheet">
+          <button class="evtab-bar" onclick="document.getElementById('evSheet').classList.add('open')">
+            ${icon('dots',18)} أقسام التقييم
+          </button>
+          <div class="evtab-backdrop" id="evSheet" onclick="if(event.target===this)this.classList.remove('open')">
+            <div class="evtab-pop">
+              ${T.map(([k,l,ic])=>`
+                <button class="evtab-li ${evTab===k?'active':''}" onclick="document.getElementById('evSheet').classList.remove('open');evGoTab('${k}')">
+                  ${icon(ic,18)}<span>${l}</span><i class="evtab-ch">${icon('back',14)}</i>
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      return '';
+    })()}
 
     ${
       DATA.teachers.length
@@ -3777,27 +3819,82 @@ function evWinnerCard(label,item){
 
 function renderEvBoard(){
 
-  const ranked=evRanked();
+  const crit=evCriteria();
 
-  const bestM=ranked.find(x=>x.t.gender==='m' && x.total>0);
-  const bestF=ranked.find(x=>x.t.gender==='f' && x.total>0);
+  const maxCrit=
+    crit.reduce((s,c)=>s+(Number(c.max)||0),0)||1;
 
-  const weeksSaved=evSavedWeeks()||1;
+  const rowTotal=r=>
+    crit.reduce((a,c)=>a+(Number(r.scores?.[c.key])||0),0);
 
-  const maxTotal=evMaxPerWeek()*weeksSaved;
+  const rows=DATA.teachers.map(t=>{
+
+    const mine=DATA.teacherScores.filter(r=>r.teacherId===t.id);
+
+    const total=mine.reduce((s,r)=>s+rowTotal(r),0);
+
+    const byCourse={};
+    mine.forEach(r=>{
+      const g=r.groupName||'';
+      byCourse[g]=(byCourse[g]||0)+rowTotal(r);
+    });
+
+    const maxTotal=mine.length*maxCrit;
+
+    const avg=maxTotal?Math.round(total/maxTotal*100):0;
+
+    return {t,total,weeks:mine.length,avg,byCourse};
+  }).sort((a,b)=>b.total-a.total);
+
+  const bestM=rows.find(x=>x.t.gender==='m'&&x.total>0);
+  const bestF=rows.find(x=>x.t.gender==='f'&&x.total>0);
 
   return `
 
+    <div class="ev-board">
+
     <div class="notice">
-      مجموع النقاط التراكمي عبر كل الأسابيع المحفوظة.
+      التقويم المستمر يجمع تلقائيًا رصيد كل معلم ومعلمة من تقييماتهم
+      الأسبوعية في كل الدورات، ويتراكم طوال البرنامج — دون أي إدخال يدوي.
     </div>
 
     <div class="winners">
-      ${evWinnerCard('أفضل معلّم',bestM)}
-      ${evWinnerCard('أفضل معلّمة',bestF)}
+      ${evWinnerCard('أفضل معلّم في البرنامج',bestM)}
+      ${evWinnerCard('أفضل معلّمة في البرنامج',bestF)}
     </div>
 
-    <div class="table-scroll">
+    <div class="evm-list">
+
+      ${rows.map((x,i)=>`
+
+        <div class="evm-row" onclick="this.classList.toggle('open')">
+
+          <div class="evm-main">
+            <span class="evm-rank">${i+1}</span>
+            <span class="evm-dot ${x.t.gender||''}"></span>
+            <span class="evm-name">${esc(x.t.name)}</span>
+            <span class="evm-pts">${x.total}</span>
+          </div>
+
+          <div class="evm-bar"><i style="width:${x.avg}%"></i></div>
+
+          ${
+            Object.keys(x.byCourse).length
+            ? `<div class="evm-courses">
+                ${Object.entries(x.byCourse).map(([g,v])=>`
+                  <span>${esc(g||'بدون دورة')} · ${v}</span>
+                `).join('')}
+              </div>`
+            : ''
+          }
+
+        </div>
+
+      `).join('')}
+
+    </div>
+
+    <div class="table-scroll ev-board-table">
 
       <table class="rank-table">
 
@@ -3806,43 +3903,54 @@ function renderEvBoard(){
             <th>الترتيب</th>
             <th>الاسم</th>
             <th>الفئة</th>
-            <th>مجموع النقاط</th>
-            <th style="width:30%;">النسبة</th>
+            <th>الأسابيع المقيّمة</th>
+            <th>رصيد النقاط</th>
+            <th style="width:24%;">النسبة</th>
           </tr>
         </thead>
 
         <tbody>
 
-          ${ranked.map((x,i)=>{
+          ${rows.map((x,i)=>`
 
-            const pct=
-              maxTotal?Math.round(x.total/maxTotal*100):0;
+            <tr>
 
-            return `
-              <tr>
+              <td>${i+1}</td>
 
-                <td>${i+1}</td>
+              <td>
+                ${esc(x.t.name)}
+                ${
+                  Object.keys(x.byCourse).length
+                  ? `<div class="assignee-cell" style="margin-top:4px;">
+                      ${Object.entries(x.byCourse).map(([g,v])=>`
+                        <span class="assignee-tag">${esc(g||'بدون دورة')}: ${v}</span>
+                      `).join('')}
+                    </div>`
+                  : ''
+                }
+              </td>
 
-                <td>${esc(x.t.name)}</td>
+              <td>${evGenderPill(x.t.gender)}</td>
 
-                <td>${evGenderPill(x.t.gender)||'-'}</td>
+              <td>${x.weeks}</td>
 
-                <td>${x.total}</td>
+              <td>${x.total}</td>
 
-                <td>
-                  <div class="progress-row" style="margin:0;">
-                    ${progressBarHtml(pct)}
-                    <span class="progress-pct">${pct}%</span>
-                  </div>
-                </td>
+              <td>
+                <div class="progress-row">
+                  ${progressBarHtml(x.avg)}
+                  <span class="progress-pct">${x.avg}٪</span>
+                </div>
+              </td>
 
-              </tr>
-            `;
-          }).join('')}
+            </tr>
+          `).join('')}
 
         </tbody>
 
       </table>
+
+    </div>
 
     </div>
 
@@ -7250,6 +7358,7 @@ function renderTeacherReports(){
       <select
         id="reportRoom"
         class="input"
+        onchange="reportWeekAuto(this.value)"
         required>
 
         <option value="">
@@ -7269,36 +7378,16 @@ function renderTeacherReports(){
       <input
         id="reportWeek"
         class="input"
-        placeholder="الأسبوع / الأسبوع الأول"
-        required>
+        placeholder="يُحدَّد الأسبوع تلقائيًا بعد اختيار القاعة"
+        readonly>
 
       <textarea
         id="reportContent"
         class="input"
-        rows="6"
+        rows="10"
+        style="min-height:220px;line-height:1.9"
         placeholder="اكتب التقرير الأسبوعي..."
         required></textarea>
-
-      <input
-        id="reportDrive"
-        class="input"
-        type="url"
-        placeholder="رابط Google Drive (اختياري)">
-
-      <label>
-        صور التقرير
-      </label>
-
-      <input
-        id="reportImages"
-        class="input"
-        type="file"
-        accept="image/*"
-        multiple>
-
-      <small>
-        الحد الأقصى ${MAX_REPORT_IMAGES} صور.
-      </small>
 
       <button
         class="btn primary">
@@ -7397,6 +7486,46 @@ function renderTeacherReports(){
   );
 }
 
+function reportWeekAuto(roomId){
+
+  const inp=$('reportWeek');
+  if(!inp) return;
+
+  const room=getRoom(roomId);
+
+  const cfg=attCourseCfg();
+
+  const start=
+    room?.startDate || cfg.startDate || '';
+
+  if(!start){
+
+    inp.readOnly=false;
+    inp.value='';
+    inp.placeholder='الأسبوع / الأسبوع الأول';
+
+    return;
+  }
+
+  const d=new Date(start+'T12:00:00');
+
+  const now=new Date();
+
+  let w=
+    Math.floor(
+      (now-d)/(7*24*3600*1000)
+    )+1;
+
+  const weeks=
+    room?.durationWeeks || evCourseWeeks() || 0;
+
+  if(w<1) w=1;
+  if(weeks>0 && w>weeks) w=weeks;
+
+  inp.value='الأسبوع '+w;
+  inp.readOnly=true;
+}
+
 async function addTeacherReport(e){
 
   e.preventDefault();
@@ -7410,9 +7539,6 @@ async function addTeacherReport(e){
   const content=
     $('reportContent')?.value.trim();
 
-  const driveLink=
-    $('reportDrive')?.value.trim();
-
   if(!roomId||!week||!content){
 
     toast(
@@ -7423,25 +7549,7 @@ async function addTeacherReport(e){
     return;
   }
 
-  const files=
-    Array.from(
-      $('reportImages')?.files||[]
-    ).slice(
-      0,
-      MAX_REPORT_IMAGES
-    );
-
   try{
-
-    const images=[];
-
-    for(const file of files){
-
-      const data=
-        await compressImage(file);
-
-      images.push(data);
-    }
 
     const row=await sb(
 
@@ -7457,10 +7565,9 @@ async function addTeacherReport(e){
 
         content,
 
-        drive_link:
-          driveLink||null,
+        drive_link:null,
 
-        images
+        images:[]
 
       })
       .select()
@@ -8958,6 +9065,7 @@ function openStaffView(view,group=null){
   staffDraftDue='';
 
   rerenderStaffViews();
+  if(!currentAdmin) history.pushState({__tapp:1,role:'employee',view,group},'');
 
   window.scrollTo?.(0,0);
 }
@@ -10580,7 +10688,48 @@ function renderEmployee(){
 
   if(!m) return;
 
-  m.innerHTML=renderStaffRoute(false);
+  m.innerHTML=(staffNav.employee.view==='home'?'':empBackHead())+renderStaffRoute(false);
+}
+
+function empBackHead(){
+  const v=staffNav.employee.view;
+  const g=v==='group'?getGroup(staffNav.employee.group):null;
+  const t=v==='general'?'المهام العامة':(g?g.name:'المهام');
+  return `<div class="mp-head">
+    <div class="mp-head-top">
+      <span class="mp-role">موظف</span>
+      <button type="button" class="mp-back" onclick="employeeGo('home')" aria-label="رجوع">${icon('back',18)}</button>
+    </div>
+    <h2>${esc(t)}</h2>
+  </div>`;
+}
+
+function employeeGo(view){
+  staffNav.employee.view=view;
+  renderEmployee();
+  window.scrollTo(0,0);
+  if(view==='home') history.replaceState({__tapp:1,role:'employee',view},'');
+  else history.pushState({__tapp:1,role:'employee',view},'');
+}
+
+function renderEmployeeBar(){
+  const screen=$('screen-employee');
+  if(!screen) return;
+  screen.querySelector('.mobile-bar')?.remove();
+  const cur=staffNav.employee.view;
+  const items=[
+    {view:'home',    label:'الرئيسية',     ic:'home'},
+    {view:'general', label:'المهام العامة', ic:'clipboard'}
+  ];
+  const bar=document.createElement('nav');
+  bar.className='mobile-bar';
+  bar.innerHTML=items.map(s=>`
+    <button type="button" class="mb-item${cur===s.view?' active':''}"
+      onclick="employeeGo('${s.view}')">
+      ${icon(s.ic,20)}
+      <span>${esc(s.label)}</span>
+    </button>`).join('');
+  screen.appendChild(bar);
 }
 
 /* =========================================================
@@ -13020,9 +13169,25 @@ const MOBILE_SECTIONS_TEACHER=[
 ];
 
 function mobileGo(role,tab){
-  if(role==='admin'){ adminTab=tab; renderAdmin(); }
-  else { teacherTab=tab; renderTeacher(); }
+  if(role==='admin'){ adminTab=tab; renderAdmin(); return; }
+  teacherTab=tab;
+  renderTeacher();
+  if(tab==='home') history.replaceState({__tapp:1,role,tab},'');
+  else history.pushState({__tapp:1,role,tab},'');
 }
+
+window.addEventListener('popstate',e=>{
+  const s=e.state;
+  const ts=$('screen-teacher'), es=$('screen-employee');
+  if(ts&&ts.classList.contains('active')){
+    teacherTab=(s&&s.__tapp&&s.tab)||'home';
+    renderTeacher();
+  }else if(es&&es.classList.contains('active')){
+    staffNav.employee.view=(s&&s.__tapp&&s.view)||'home';
+    staffNav.employee.group=(s&&s.__tapp&&s.group)||null;
+    renderEmployee();
+  }
+});
 
 function renderAdminHome(){
   const crit=evCriteria();
@@ -13367,13 +13532,14 @@ function renderTeacher(){
     settings:renderTeacherSettings
   };
   m.innerHTML=(teacherTab==='home'?'':mockSubHead('teacher'))+views[teacherTab]();
-  renderMobileBar('teacher');
 }
 
 function renderTeacherHub(){
   return renderTeacherUploads()
-    +`<div class="up-list-title" style="margin:16px 0 4px;">📝 التقرير الأسبوعي</div>`
-    +renderTeacherReports();
+    +`<details class="mp-report">
+      <summary>${icon('file',16)} التقرير الأسبوعي</summary>`
+    +renderTeacherReports()
+    +`</details>`;
 }
 
 function renderAdminDrive(){
