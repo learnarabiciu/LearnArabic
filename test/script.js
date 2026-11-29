@@ -6288,6 +6288,11 @@ function renderAdminSettings(){
 
     `
     <div class="settings-section">
+      <h3>الإشعارات</h3>
+      <button type="button" class="btn" onclick="pushEnable()">تفعيل الإشعارات على هذا الجهاز</button>
+    </div>
+
+    <div class="settings-section">
 
       <h3>
         تغيير كلمة المرور
