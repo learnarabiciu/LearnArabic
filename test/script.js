@@ -2860,7 +2860,7 @@ function renderAdminTeacherEval(){
   const tabs=[
     ['score','التقييم الأسبوعي'],
     ['attend','الحضور والبصمة'],
-    ['board','لوحة المتصدّرين'],
+    ['board','التقويم المستمر للمعلمين'],
     ['report',icon('file')+' التقرير الأسبوعي'],
     ['cert',icon('medal')+' الشهادات'],
     ['deduct','الخصومات']
@@ -3777,24 +3777,46 @@ function evWinnerCard(label,item){
 
 function renderEvBoard(){
 
-  const ranked=evRanked();
+  const crit=evCriteria();
 
-  const bestM=ranked.find(x=>x.t.gender==='m' && x.total>0);
-  const bestF=ranked.find(x=>x.t.gender==='f' && x.total>0);
+  const maxCrit=
+    crit.reduce((s,c)=>s+(Number(c.max)||0),0)||1;
 
-  const weeksSaved=evSavedWeeks()||1;
+  const rowTotal=r=>
+    crit.reduce((a,c)=>a+(Number(r.scores?.[c.key])||0),0);
 
-  const maxTotal=evMaxPerWeek()*weeksSaved;
+  const rows=DATA.teachers.map(t=>{
+
+    const mine=DATA.teacherScores.filter(r=>r.teacherId===t.id);
+
+    const total=mine.reduce((s,r)=>s+rowTotal(r),0);
+
+    const byCourse={};
+    mine.forEach(r=>{
+      const g=r.groupName||'';
+      byCourse[g]=(byCourse[g]||0)+rowTotal(r);
+    });
+
+    const maxTotal=mine.length*maxCrit;
+
+    const avg=maxTotal?Math.round(total/maxTotal*100):0;
+
+    return {t,total,weeks:mine.length,avg,byCourse};
+  }).sort((a,b)=>b.total-a.total);
+
+  const bestM=rows.find(x=>x.t.gender==='m'&&x.total>0);
+  const bestF=rows.find(x=>x.t.gender==='f'&&x.total>0);
 
   return `
 
     <div class="notice">
-      مجموع النقاط التراكمي عبر كل الأسابيع المحفوظة.
+      التقويم المستمر يجمع تلقائيًا رصيد كل معلم ومعلمة من تقييماتهم
+      الأسبوعية في كل الدورات، ويتراكم طوال البرنامج — دون أي إدخال يدوي.
     </div>
 
     <div class="winners">
-      ${evWinnerCard('أفضل معلّم',bestM)}
-      ${evWinnerCard('أفضل معلّمة',bestF)}
+      ${evWinnerCard('أفضل معلّم في البرنامج',bestM)}
+      ${evWinnerCard('أفضل معلّمة في البرنامج',bestF)}
     </div>
 
     <div class="table-scroll">
@@ -3806,39 +3828,48 @@ function renderEvBoard(){
             <th>الترتيب</th>
             <th>الاسم</th>
             <th>الفئة</th>
-            <th>مجموع النقاط</th>
-            <th style="width:30%;">النسبة</th>
+            <th>الأسابيع المقيّمة</th>
+            <th>رصيد النقاط</th>
+            <th style="width:24%;">النسبة</th>
           </tr>
         </thead>
 
         <tbody>
 
-          ${ranked.map((x,i)=>{
+          ${rows.map((x,i)=>`
 
-            const pct=
-              maxTotal?Math.round(x.total/maxTotal*100):0;
+            <tr>
 
-            return `
-              <tr>
+              <td>${i+1}</td>
 
-                <td>${i+1}</td>
+              <td>
+                ${esc(x.t.name)}
+                ${
+                  Object.keys(x.byCourse).length
+                  ? `<div class="assignee-cell" style="margin-top:4px;">
+                      ${Object.entries(x.byCourse).map(([g,v])=>`
+                        <span class="assignee-tag">${esc(g||'بدون دورة')}: ${v}</span>
+                      `).join('')}
+                    </div>`
+                  : ''
+                }
+              </td>
 
-                <td>${esc(x.t.name)}</td>
+              <td>${evGenderPill(x.t.gender)}</td>
 
-                <td>${evGenderPill(x.t.gender)||'-'}</td>
+              <td>${x.weeks}</td>
 
-                <td>${x.total}</td>
+              <td>${x.total}</td>
 
-                <td>
-                  <div class="progress-row" style="margin:0;">
-                    ${progressBarHtml(pct)}
-                    <span class="progress-pct">${pct}%</span>
-                  </div>
-                </td>
+              <td>
+                <div class="progress-row">
+                  ${progressBarHtml(x.avg)}
+                  <span class="progress-pct">${x.avg}٪</span>
+                </div>
+              </td>
 
-              </tr>
-            `;
-          }).join('')}
+            </tr>
+          `).join('')}
 
         </tbody>
 
