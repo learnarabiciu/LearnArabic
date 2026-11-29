@@ -1216,3 +1216,15 @@ body{background:#fff;}
 @media (max-width:820px){
   .toast-wrap{bottom:100px;}
 }
+
+/* ==== iPhone standalone fixes (v19) ==== */
+@media (max-width:820px){
+  .main-panel{margin:0 !important;border:none !important;border-radius:0 !important;box-shadow:none !important;padding-bottom:calc(110px + env(safe-area-inset-bottom)) !important;}
+}
+@media (display-mode: standalone){
+  .app-header{padding-top:max(calc(env(safe-area-inset-top) + 8px), 54px) !important;}
+  .mobile-bar{bottom:calc(12px + env(safe-area-inset-bottom)) !important;}
+}
+@media (max-width:380px){
+  .app-header{padding-top:max(calc(env(safe-area-inset-top) + 8px), 54px) !important;}
+}
