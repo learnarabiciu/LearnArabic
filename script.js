@@ -2282,8 +2282,13 @@ function attNoShowDays(teacherId){
   return attCourseDays().filter(d=>!recs.has(d)).length;
 }
 
+function attLocalDate(d){
+  d=d||new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
 function attTodayRec(){
-  const today=new Date().toISOString().slice(0,10);
+  const today=attLocalDate();
   return (DATA.attendance||[]).find(r=>
     r.teacherId===currentTeacherId && r.date===today
   );
@@ -2296,21 +2301,29 @@ async function teacherCheckIn(){
   const now=new Date();
   const rec={
     teacherId:currentTeacherId,
-    date:now.toISOString().slice(0,10),
+    date:attLocalDate(now),
     ts:now.toISOString()
   };
   DATA.attendance=(DATA.attendance||[]).concat([rec]);
 
   try{
+    const rows=await sb(
+      db().from('app_settings').select('value').eq('key','attendance')
+    );
+    const cur=(rows&&rows[0]&&rows[0].value)||[];
+    const merged=cur.filter(r=>
+      !(r.teacherId===rec.teacherId&&r.date===rec.date)
+    ).concat([rec]);
     await sb(
       db()
       .from('app_settings')
       .upsert({
         key:'attendance',
-        value:DATA.attendance,
+        value:merged,
         updated_at:new Date().toISOString()
       })
     );
+    DATA.attendance=merged;
     toast('تم تسجيل حضورك اليوم.');
   }catch(e){
     toast('تم تسجيل حضورك محليًا — سيُعتمد بعد تفعيل صلاحية الحفظ.',true);
