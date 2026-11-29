@@ -1003,7 +1003,9 @@ async function adminLogin(){
     await loadData();
 
     currentAdmin=true;
-    adminTab='rooms';
+    adminTab='home';
+    staffNav.admin.view='home';
+    staffNav.admin.group=null;
 
     showScreen('screen-admin');
 

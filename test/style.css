@@ -1183,3 +1183,17 @@ td.assignee-cell{vertical-align:middle;}
   .home-tile,.mp-upbtn,.mp-chip,.card-inner,.btn{transition:all .18s ease;}
   .home-tile:active,.mp-upbtn:active{transform:scale(.97);}
 }
+
+/* ===== v15: Apple-style light theme on desktop too ===== */
+body{background:#fff;}
+.app-header{background:rgba(255,255,255,.86); backdrop-filter:saturate(180%) blur(14px); -webkit-backdrop-filter:saturate(180%) blur(14px); border-bottom:1px solid rgba(0,0,0,.06);}
+.sidebar{background:#fff; border-left:1px solid rgba(0,0,0,.06);}
+.main-panel{background:#fff; border:1px solid rgba(0,0,0,.05); box-shadow:0 1px 4px rgba(0,0,0,.04);}
+.stat-card{background:#f5f5f7 !important; color:#1d1d1f !important; box-shadow:0 1px 3px rgba(0,0,0,.05); border-radius:16px;}
+.stat-card span{opacity:.6;}
+.dashboard-highlight{background:#f5f5f7; border:none; box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.card-inner{background:#f5f5f7; border:none; box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.home-tile{background:#f5f5f7; border:none; box-shadow:0 1px 3px rgba(0,0,0,.05);}
+.notice{border:none; box-shadow:0 1px 3px rgba(0,0,0,.04);}
+.card-inner,.stat-card,.home-tile,.nav-btn,.btn{transition:all .18s ease;}
+.home-tile:active{transform:scale(.98);}
