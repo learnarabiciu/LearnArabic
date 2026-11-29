@@ -72,6 +72,34 @@ async function pushEnable(){
   }catch(e){ toast('تم الاشتراك لكن فشل حفظه في النظام: '+errText(e),true); return; }
   toast('تم تفعيل الإشعارات على هذا الجهاز');
 }
+function pushPromptHtml(){
+  try{
+    if(localStorage.getItem('saqifah:pushPromptDone')) return '';
+    var isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    var standalone=false;
+    try{ standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true; }catch(e){}
+    var supported=('Notification' in window)&&('serviceWorker' in navigator)&&('PushManager' in window);
+    if(isIOS&&!standalone){
+      return '<div class="push-prompt"><div class="pp-text"><b>فعّل الإشعارات</b><span>على آيفون: أضف التطبيق إلى الشاشة الرئيسية أولًا (زر المشاركة ثم «إضافة إلى الشاشة الرئيسية») وافتحه من الأيقونة، ثم فعّل الإشعارات من هنا.</span></div><button type="button" class="pp-later" onclick="pushPromptDismiss()">فهمت</button></div>';
+    }
+    if(!supported) return '';
+    if(Notification.permission!=='default') return '';
+    return '<div class="push-prompt"><div class="pp-text"><b>فعّل الإشعارات</b><span>اضغط مرة واحدة ليصلك كل جديد: التذكير اليومي والتنبيهات.</span></div><div class="pp-btns"><button type="button" class="pp-main" onclick="pushPromptEnable()">تفعيل الإشعارات</button><button type="button" class="pp-later" onclick="pushPromptDismiss()">لاحقًا</button></div></div>';
+  }catch(e){ return ''; }
+}
+async function pushPromptEnable(){
+  try{
+    await pushEnable();
+    if(('Notification' in window)&&Notification.permission==='granted'){
+      try{ localStorage.setItem('saqifah:pushPromptDone','1'); }catch(e){}
+    }
+  }catch(e){}
+  try{ if(typeof currentTeacherId!=='undefined'&&currentTeacherId){ renderTeacher(); } else { renderAdmin(); } }catch(e){}
+}
+function pushPromptDismiss(){
+  try{ localStorage.setItem('saqifah:pushPromptDone','1'); }catch(e){}
+  try{ if(typeof currentTeacherId!=='undefined'&&currentTeacherId){ renderTeacher(); } else { renderAdmin(); } }catch(e){}
+}
 function pushNotify(payload){
   try{
     fetch(SUPABASE_URL+'/functions/v1/notify',{
@@ -13008,6 +13036,7 @@ function renderAdminHome(){
       </span>
       <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
     </button>
+    ${pushPromptHtml()}
     <div class="home-grid">
       ${MOCK_ADMIN_TILES.map(s=>{
         const b=s.badge?s.badge():0;
@@ -13043,6 +13072,7 @@ function renderTeacherHome(){
       </span>
       <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
     </button>
+    ${pushPromptHtml()}
     <div class="home-grid">
       ${MOCK_TEACHER_TILES.map(s=>`
         <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
