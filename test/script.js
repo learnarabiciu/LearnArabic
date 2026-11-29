@@ -10688,14 +10688,28 @@ function renderEmployee(){
 
   if(!m) return;
 
-  m.innerHTML=renderStaffRoute(false);
-  renderEmployeeBar();
+  m.innerHTML=(staffNav.employee.view==='home'?'':empBackHead())+renderStaffRoute(false);
+}
+
+function empBackHead(){
+  const v=staffNav.employee.view;
+  const g=v==='group'?getGroup(staffNav.employee.group):null;
+  const t=v==='general'?'المهام العامة':(g?g.name:'المهام');
+  return `<div class="mp-head">
+    <div class="mp-head-top">
+      <span class="mp-role">موظف</span>
+      <button type="button" class="mp-back" onclick="employeeGo('home')" aria-label="رجوع">${icon('back',18)}</button>
+    </div>
+    <h2>${esc(t)}</h2>
+  </div>`;
 }
 
 function employeeGo(view){
   staffNav.employee.view=view;
   renderEmployee();
   window.scrollTo(0,0);
+  if(view==='home') history.replaceState({__tapp:1,role:'employee',view},'');
+  else history.pushState({__tapp:1,role:'employee',view},'');
 }
 
 function renderEmployeeBar(){
@@ -13155,9 +13169,24 @@ const MOBILE_SECTIONS_TEACHER=[
 ];
 
 function mobileGo(role,tab){
-  if(role==='admin'){ adminTab=tab; renderAdmin(); }
-  else { teacherTab=tab; renderTeacher(); }
+  if(role==='admin'){ adminTab=tab; renderAdmin(); return; }
+  teacherTab=tab;
+  renderTeacher();
+  if(tab==='home') history.replaceState({__tapp:1,role,tab},'');
+  else history.pushState({__tapp:1,role,tab},'');
 }
+
+window.addEventListener('popstate',e=>{
+  const s=e.state;
+  const ts=$('screen-teacher'), es=$('screen-employee');
+  if(ts&&ts.classList.contains('active')){
+    teacherTab=(s&&s.__tapp&&s.tab)||'home';
+    renderTeacher();
+  }else if(es&&es.classList.contains('active')){
+    staffNav.employee.view=(s&&s.__tapp&&s.view)||'home';
+    renderEmployee();
+  }
+});
 
 function renderAdminHome(){
   const crit=evCriteria();
@@ -13386,27 +13415,15 @@ function renderTeacherHome(){
   const cats=new Set(mine.map(u=>u.category));
   const pct=Math.round(cats.size/UPLOAD_CATEGORIES.length*100);
   const name=(getTeacher(tid)||{}).name||'';
-  const todayRec=attTodayRec();
-  const todayStatus=todayRec?attStatus(todayRec):null;
   return `
     <div class="mp-head">
       <div class="mp-head-top">
         <span class="mp-name">${esc(name)}</span>
-        <span style="display:flex;gap:8px;">
-          <button type="button" class="mp-bell" onclick="mobileGo('teacher','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
-          <button type="button" class="mp-bell" onclick="mobileGo('teacher','settings')" aria-label="الإعدادات">${icon('gear',18)}</button>
-        </span>
+        <button type="button" class="mp-bell" onclick="mobileGo('teacher','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
       </div>
       <h2>أهلًا ${esc(name.split(' ')[0]||name)}</h2>
       <div class="mp-sub">أعمالك هذا الأسبوع: ${mine.length} ${mine.length===1?'ملف':'ملفات'}</div>
     </div>
-    <button type="button" class="mp-evalcard" onclick="mobileGo('teacher','attend')">
-      <span class="mp-ec-text">
-        <b>تحضيري اليوم</b>
-        <span>اضغط لتسجيل البصمة</span>
-      </span>
-      <span class="mp-status-pill">${todayStatus||'لم تسجّل'}</span>
-    </button>
     <button type="button" class="mp-evalcard" onclick="mobileGo('teacher','uploads')">
       <span class="mp-ec-text">
         <b>تغطية الأسبوع ${week}</b>
@@ -13414,7 +13431,14 @@ function renderTeacherHome(){
       </span>
       <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
     </button>
-    ${pushPromptHtml()}`;
+    ${pushPromptHtml()}
+    <div class="home-grid">
+      ${MOCK_TEACHER_TILES.map(s=>`
+        <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
+          ${icon(s.ic,22)}
+          <span>${esc(s.label)}</span>
+        </button>`).join('')}
+    </div>`;
 }
 
 function renderMobileBar(role){
@@ -13507,7 +13531,6 @@ function renderTeacher(){
     settings:renderTeacherSettings
   };
   m.innerHTML=(teacherTab==='home'?'':mockSubHead('teacher'))+views[teacherTab]();
-  renderMobileBar('teacher');
 }
 
 function renderTeacherHub(){
