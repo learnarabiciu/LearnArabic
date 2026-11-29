@@ -1177,3 +1177,7 @@ body:has(#screen-role.active) .app-header{display:none;}
 @media (max-width:820px){
   .main-panel > .up-list-title{color:#f3eaf8 !important;}
 }
+@media (max-width:820px){
+  .main-panel > h3, .main-panel > h4{color:#f3eaf8;}
+  .main-panel > hr{border-color:rgba(255,255,255,.25);}
+}
