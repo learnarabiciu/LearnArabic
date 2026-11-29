@@ -62,7 +62,7 @@ let selectedTeacherRoomId = null;
 let selectedTeacherWeek = 1;
 let adminTeacherEvalWeek = 1;
 let adminTab = 'rooms';
-let teacherTab = 'reports';
+let teacherTab = 'home';
 
 function emptyData(){
   return {
@@ -81,6 +81,7 @@ function emptyData(){
     groups:[],
     teacherScores:[],
     teacherCourseEvals:[],
+    teacherUploads:[],
     evalSettings:evEmptySettings(),
     ceoReports:[],
     taskTemplates:[]
@@ -195,7 +196,7 @@ function ceoBadgeHtml(){
 
 async function enterAdminFromEmployee(){
   currentAdmin=true;
-  adminTab='staff';
+  adminTab='home';
   staffNav.admin.view='home';
   staffNav.admin.group=null;
   showScreen('screen-admin');
@@ -203,6 +204,7 @@ async function enterAdminFromEmployee(){
   // (تتطلب مديرًا)، فنحمّلها هنا قبل عرض اللوحة حتى لا تظهر
   // شبكة التقييم بمقياس افتراضي (من 10) وبلا درجات محفوظة.
   await loadEvalData();
+  await loadTeacherUploads();
   renderAdmin();
   toast('لوحة الإدارة');
 }
@@ -354,6 +356,11 @@ function avgScores(obj,criteria,maxScale=5){
 }
 
 const ICONS={
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  dots:'<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
+  camera:'<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 7l1.5-3h5L16 7"/>',
+  video:'<rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/>',
   edit:'<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   back:'<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
   file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/>',
@@ -669,6 +676,7 @@ async function loadData(){
 
   await loadStaffData();
   await loadEvalData();
+  await loadTeacherUploads();
   await loadCeoInbox();
 }
 
@@ -931,7 +939,7 @@ async function teacherCodeLogin(){
     selectedTeacherRoomId=
       teacherRooms()[0]?.id||null;
 
-    teacherTab='reports';
+    teacherTab='home';
 
     showScreen('screen-teacher');
 
@@ -995,7 +1003,9 @@ async function adminLogin(){
     await loadData();
 
     currentAdmin=true;
-    adminTab='rooms';
+    adminTab='home';
+    staffNav.admin.view='home';
+    staffNav.admin.group=null;
 
     showScreen('screen-admin');
 
@@ -1146,6 +1156,13 @@ function renderAdminNav(){
   n.innerHTML=[
 
     navButton(
+      'home',
+      'الرئيسية',
+      adminTab==='home',
+      "adminTab='home';renderAdmin()"
+    ),
+
+    navButton(
       'rooms',
       'القاعات والدورات',
       adminTab==='rooms',
@@ -1175,7 +1192,7 @@ function renderAdminNav(){
 
     navButton(
       'reports',
-      'التقارير الأسبوعية',
+      'تقارير وملفات المعلمين',
       adminTab==='reports',
       "adminTab='reports';renderAdmin()"
     ),
@@ -1229,10 +1246,17 @@ function renderTeacherNav(){
   n.innerHTML=[
 
     navButton(
-      'reports',
-      'التقارير الأسبوعية',
-      teacherTab==='reports',
-      "teacherTab='reports';renderTeacher()"
+      'home',
+      'الرئيسية',
+      teacherTab==='home',
+      "teacherTab='home';renderTeacher()"
+    ),
+
+    navButton(
+      'uploads',
+      'تقاريري وأعمالي',
+      teacherTab==='uploads'||teacherTab==='reports',
+      "teacherTab='uploads';renderTeacher()"
     ),
 
     navButton(
@@ -1281,6 +1305,8 @@ function renderAdmin(){
 
   const views={
 
+    home:renderAdminHome,
+
     rooms:renderAdminRooms,
 
     teachers:renderAdminTeachers,
@@ -1302,6 +1328,8 @@ function renderAdmin(){
   };
 
   m.innerHTML=views[adminTab]();
+
+  renderMobileBar('admin');
 }
 
 
@@ -3030,6 +3058,14 @@ function renderEvScoreTable(){
                   data-k="${c.key}"
                   value="${draft[t.id]?.[c.key]??''}"
                   oninput="evOnScore(this)">
+                ${upCount(t.id,c.key,evWeek)?`
+                <button
+                  type="button"
+                  class="up-badge"
+                  title="أعمال مرفوعة من المنصة"
+                  onclick="upOpenList('${t.id}','${c.key}')">
+                  ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
+                </button>`:''}
               </td>
             `).join('')}
 
@@ -6378,7 +6414,11 @@ function renderTeacher(){
 
   const views={
 
+    home:renderTeacherHome,
+
     reports:renderTeacherReports,
+
+    uploads:renderTeacherUploads,
 
     evals:renderTeacherEvals,
 
@@ -6392,6 +6432,8 @@ function renderTeacher(){
 
   m.innerHTML=
     views[teacherTab]();
+
+  renderMobileBar('teacher');
 
 }
 
@@ -8025,7 +8067,7 @@ function selectTeacherRoom(id){
 
   selectedTeacherWeek=1;
 
-  teacherTab='reports';
+  teacherTab='uploads';
 
   renderTeacher();
 }
@@ -8206,7 +8248,7 @@ async function boot(){
               selectedTeacherRoomId=
                 teacherRooms()[0]?.id||null;
 
-              teacherTab='reports';
+              teacherTab='home';
 
               showScreen('screen-teacher');
 
@@ -8430,7 +8472,7 @@ async function boot(){
       selectedTeacherRoomId=
         teacherRooms()[0]?.id||null;
 
-      teacherTab='reports';
+      teacherTab='home';
 
       showScreen(
         'screen-teacher'
@@ -12406,3 +12448,782 @@ document.addEventListener(
    ========================================================= */
 
 boot();
+
+/* =========================================================
+   رفع أعمال المعلم من داخل المنصة
+   (تُحفظ الملفات في المنصة وتُسجَّل، والتقييم الأسبوعي
+   يقرأ منها، وتُنسخ تلقائيًا إلى مجلد المعلم في Drive)
+   ========================================================= */
+
+const UPLOAD_BUCKET='teacher-uploads';
+
+const UPLOAD_CATEGORIES=[
+  {key:'nonClass',   label:'المهام غير الصفية'},
+  {key:'kahoot',     label:'الألعاب اللغوية'},
+  {key:'ppt',        label:'العروض'},
+  {key:'enrich',     label:'الأنشطة الإثرائية'},
+  {key:'creativity', label:'الابداع والابتكار العلمي'},
+  {key:'assessment', label:'أساليب التقويم'}
+];
+
+function mapTeacherUpload(r){
+  return {
+    id:r.id,
+    teacherId:r.teacher_id,
+    category:r.category||'',
+    fileName:r.file_name||'',
+    filePath:r.file_path||'',
+    mimeType:r.mime_type||'',
+    sizeBytes:Number(r.size_bytes||0),
+    week:Number(r.week||1),
+    createdAt:r.created_at||'',
+    driveFileId:r.drive_file_id||''
+  };
+}
+
+async function loadTeacherUploads(){
+  DATA.teacherUploads=[];
+  const isAdmin=currentAdmin||currentProfile?.role==='admin';
+  if(!isAdmin && !currentTeacherId) return;
+  try{
+    const rows=await sb(
+      db().from('teacher_uploads').select('*')
+        .order('created_at',{ascending:false})
+    );
+    DATA.teacherUploads=(rows||[]).map(mapTeacherUpload);
+  }catch(e){
+    console.warn('تعذر تحميل مرفوعات المعلمين:',e);
+  }
+}
+
+function upCatLabel(key){
+  return UPLOAD_CATEGORIES.find(c=>c.key===key)?.label||key;
+}
+
+function upCurrentCourse(tid){
+  const rs=DATA.rooms.filter(r=>r.teacherId===tid);
+  const groupNames=rs.map(r=>r.groupName).filter(Boolean);
+  const groups=DATA.groups
+    .filter(g=>g.startDate && groupNames.includes(g.name))
+    .sort((a,b)=>String(b.startDate).localeCompare(String(a.startDate)));
+  const g=groups[0];
+  const room=g? rs.find(r=>r.groupName===g.name) : rs[0];
+  return (room&&room.course)||'';
+}
+
+function upCurrentWeek(tid){
+  const groupNames=
+    DATA.rooms.filter(r=>r.teacherId===tid)
+      .map(r=>r.groupName).filter(Boolean);
+  const groups=DATA.groups
+    .filter(g=>g.startDate && groupNames.includes(g.name))
+    .sort((a,b)=>String(b.startDate).localeCompare(String(a.startDate)));
+  const g=groups[0];
+  if(!g) return 1;
+  const start=new Date(g.startDate+'T00:00:00');
+  const days=Math.floor((Date.now()-start.getTime())/86400000);
+  return Math.max(1,Math.floor(days/7)+1);
+}
+
+function upTeacherUploads(tid){
+  return DATA.teacherUploads.filter(u=>u.teacherId===tid);
+}
+
+function upCount(tid,critKey,week){
+  return DATA.teacherUploads.filter(u=>
+    u.teacherId===tid && u.category===critKey && u.week===week
+  ).length;
+}
+
+function upFmtSize(n){
+  n=Number(n||0);
+  if(n>=1048576) return (n/1048576).toFixed(1)+' م.ب';
+  if(n>=1024) return Math.round(n/1024)+' ك.ب';
+  return n+' ب';
+}
+
+function upSafeName(name){
+  const base=String(name||'file').replace(/[^\w.\-]+/g,'_');
+  return base.slice(-80)||'file';
+}
+
+function upItemHtml(u,withDelete){
+  return `
+    <div class="up-item">
+      <div class="up-item-main">
+        ${icon('file',15)}
+        <span class="up-name">${esc(u.fileName)}</span>
+        <span class="up-meta">${esc(upCatLabel(u.category))} · أسبوع ${u.week} · ${upFmtSize(u.sizeBytes)}</span>
+      </div>
+      <div class="up-item-actions">
+        <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>
+        ${withDelete?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
+      </div>
+    </div>`;
+}
+
+function renderTeacherUploads(){
+  const tid=currentTeacherId;
+  const mine=upTeacherUploads(tid);
+  const week=upCurrentWeek(tid);
+  const weekCount=mine.filter(u=>u.week===week).length;
+
+  return panel('رفع أعمالي',`
+    <div class="notice">
+      ارفع أعمالك من هنا مباشرة — تصوير أو ملف — وتُحفظ في المنصة
+      وتُنسخ تلقائيًا إلى مجلدك في Drive، والتقييم الأسبوعي يقرأ منها.
+    </div>
+
+    <div class="up-form">
+      <label class="modal-label">نوع العمل</label>
+      <select id="upCat" class="input">
+        ${UPLOAD_CATEGORIES.map(c=>`<option value="${c.key}">${esc(c.label)}</option>`).join('')}
+      </select>
+      <div class="up-actions">
+        <button type="button" class="btn primary" onclick="upPick('photo')">${icon('camera',16)} تصوير صورة</button>
+        <button type="button" class="btn primary" onclick="upPick('video')">${icon('video',16)} تصوير مقطع</button>
+        <button type="button" class="btn ghost" onclick="upPick('file')">${icon('upload',16)} رفع ملف</button>
+      </div>
+      <input type="file" id="upInputPhoto" accept="image/*" capture="environment" hidden onchange="upHandleFiles(this)">
+      <input type="file" id="upInputVideo" accept="video/*" capture="environment" hidden onchange="upHandleFiles(this)">
+      <input type="file" id="upInputFile" multiple hidden onchange="upHandleFiles(this)">
+    </div>
+
+    <h4 style="margin:14px 0 8px;">أعمالي — الأسبوع ${week} (${weekCount})</h4>
+    <div class="up-list">
+      ${mine.length?mine.map(u=>upItemHtml(u,true)).join(''):'<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
+    </div>
+  `);
+}
+
+function upPick(kind){
+  const el=
+    kind==='photo'?$('upInputPhoto'):
+    kind==='video'?$('upInputVideo'):
+    $('upInputFile');
+  el?.click();
+}
+
+async function upHandleFiles(input){
+  const files=[...(input.files||[])];
+  input.value='';
+  if(!files.length) return;
+  const tid=currentTeacherId;
+  if(!tid){ toast('سجّل دخولك أولًا.',true); return; }
+  const cat=$('upCat')?.value||'nonClass';
+  const week=upCurrentWeek(tid);
+  let done=0;
+  for(const f of files){
+    try{
+      toast(`جاري رفع ${f.name}...`);
+      const path=`${tid}/${week}/${Date.now()}-${Math.random().toString(36).slice(2,8)}-${upSafeName(f.name)}`;
+      await sb(
+        db().storage.from(UPLOAD_BUCKET).upload(path,f,{contentType:f.type||undefined})
+      );
+      const row=await sb(
+        db().from('teacher_uploads').insert({
+          teacher_id:tid,
+          category:cat,
+          file_name:f.name,
+          file_path:path,
+          mime_type:f.type||null,
+          size_bytes:f.size||null,
+          week,
+          course:upCurrentCourse(tid)||null
+        }).select().single()
+      );
+      DATA.teacherUploads.unshift(mapTeacherUpload(row));
+      done++;
+    }catch(e){
+      console.warn(e);
+      toast(e?.message||'تعذر رفع الملف',true);
+    }
+  }
+  if(done) toast(done>1?`تم رفع ${done} ملفات`:'تم رفع الملف');
+  renderTeacher();
+}
+
+async function upOpen(id){
+  const u=DATA.teacherUploads.find(x=>x.id===id);
+  if(!u) return;
+  if(u.driveFileId){
+    window.open('https://drive.google.com/file/d/'+u.driveFileId+'/view','_blank');
+    return;
+  }
+  try{
+    const r=await sb(
+      db().storage.from(UPLOAD_BUCKET).createSignedUrl(u.filePath,3600)
+    );
+    window.open(r.signedUrl,'_blank');
+  }catch(e){
+    toast('تعذر فتح الملف',true);
+  }
+}
+
+async function upDelete(id){
+  const u=DATA.teacherUploads.find(x=>x.id===id);
+  if(!u) return;
+  if(!confirm(`حذف "${u.fileName}"؟`)) return;
+  try{
+    try{ await sb(db().storage.from(UPLOAD_BUCKET).remove([u.filePath])); }catch(e){}
+    await sb(db().from('teacher_uploads').delete().eq('id',id));
+    DATA.teacherUploads=DATA.teacherUploads.filter(x=>x.id!==id);
+    toast('تم حذف الملف');
+    if(currentAdmin) renderAdmin(); else renderTeacher();
+  }catch(e){
+    toast('تعذر حذف الملف',true);
+  }
+}
+
+function upOpenList(tid,critKey){
+  closeEditModal();
+  const t=getTeacher(tid);
+  const list=DATA.teacherUploads.filter(u=>
+    u.teacherId===tid && u.category===critKey && u.week===evWeek
+  );
+  const wrap=document.createElement('div');
+  wrap.id='editModal';
+  wrap.className='modal-backdrop';
+  wrap.innerHTML=`
+    <div class="modal-box" role="dialog">
+      <h3>${esc(upCatLabel(critKey))} — ${esc(t?.name||'')} — الأسبوع ${evWeek}</h3>
+      <div class="up-list">
+        ${list.length?list.map(u=>upItemHtml(u,false)).join(''):'<div class="notice">لا توجد ملفات مرفوعة.</div>'}
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" onclick="closeEditModal()">إغلاق</button>
+      </div>
+    </div>`;
+  wrap.addEventListener('mousedown',e=>{
+    if(e.target===wrap) closeEditModal();
+  });
+  document.body.appendChild(wrap);
+}
+
+/* =========================================================
+   التصميم الموحد للجوال — الرئيسية + شريط التنقل السفلي
+   ========================================================= */
+
+const MOBILE_SECTIONS_ADMIN=[
+  {tab:'rooms',      label:'القاعات والدورات', ic:'folder'},
+  {tab:'teachers',   label:'المعلمون والمعلمات', ic:'users'},
+  {tab:'teacherEval',label:'تقييم المعلمين', ic:'star'},
+  {tab:'students',   label:'الطلاب', ic:'medal'},
+  {tab:'staff',      label:'الموظفون والمهام', ic:'clipboard'},
+  {tab:'reports',    label:'التقارير الأسبوعية', ic:'file'},
+  {tab:'announce',   label:'الإعلانات', ic:'send'},
+  {tab:'export',     label:'التصدير', ic:'download'},
+  {tab:'settings',   label:'الإعدادات', ic:'gear'}
+];
+
+const MOBILE_SECTIONS_TEACHER=[
+  {tab:'reports', label:'التقارير الأسبوعية', ic:'file'},
+  {tab:'uploads', label:'رفع أعمالي', ic:'upload'},
+  {tab:'evals',   label:'تقييماتي', ic:'star'},
+  {tab:'attend',  label:'تحضيري', ic:'hand'},
+  {tab:'announce',label:'الإعلانات', ic:'send'},
+  {tab:'settings',label:'الإعدادات', ic:'gear'}
+];
+
+function mobileGo(role,tab){
+  if(role==='admin'){ adminTab=tab; renderAdmin(); }
+  else { teacherTab=tab; renderTeacher(); }
+}
+
+function renderAdminHome(){
+  const crit=evCriteria();
+  const maxSum=crit.reduce((a,c)=>a+Number(c.max||0),0)||1;
+  const ts=evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id));
+  const scored=ts.filter(t=>evDraftTotal(t.id,evWeek)>0);
+  const pct=scored.length
+    ? Math.round(scored.reduce((a,t)=>a+Math.min(1,evDraftTotal(t.id,evWeek)/maxSum),0)/scored.length*100)
+    : 0;
+
+  return `
+    <div class="home-hero">
+      <div class="home-hero-text">
+        <b>لوحة الإدارة</b>
+        <span>نظرة سريعة على أسبوع العمل</span>
+      </div>
+      <div class="home-ring" style="--p:${pct}">
+        <b>${pct}%</b>
+        <span>تقييم الأسبوع ${evWeek}</span>
+      </div>
+    </div>
+    <div class="home-grid">
+      ${MOBILE_SECTIONS_ADMIN.map(s=>`
+        <button type="button" class="home-tile" onclick="mobileGo('admin','${s.tab}')">
+          ${icon(s.ic,22)}
+          <span>${esc(s.label)}</span>
+        </button>`).join('')}
+    </div>
+  `;
+}
+
+function renderTeacherHome(){
+  const tid=currentTeacherId;
+  const week=upCurrentWeek(tid);
+  const mine=upTeacherUploads(tid).filter(u=>u.week===week);
+  const cats=new Set(mine.map(u=>u.category));
+  const pct=Math.round(cats.size/UPLOAD_CATEGORIES.length*100);
+
+  return `
+    <div class="home-hero">
+      <div class="home-hero-text">
+        <b>أهلًا ${esc(getTeacher(tid)?.name||'')}</b>
+        <span>أعمالك هذا الأسبوع: ${mine.length} ${mine.length===1?'ملف':'ملفات'}</span>
+      </div>
+      <div class="home-ring" style="--p:${pct}">
+        <b>${pct}%</b>
+        <span>تغطية الأسبوع ${week}</span>
+      </div>
+    </div>
+    <div class="home-grid">
+      ${MOBILE_SECTIONS_TEACHER.map(s=>`
+        <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
+          ${icon(s.ic,22)}
+          <span>${esc(s.label)}</span>
+        </button>`).join('')}
+    </div>
+  `;
+}
+
+function renderMobileBar(role){
+  const screen=$(role==='admin'?'screen-admin':'screen-teacher');
+  if(!screen) return;
+  screen.querySelector('.mobile-bar')?.remove();
+
+  const current=role==='admin'?adminTab:teacherTab;
+  const main=role==='admin'
+    ? [
+        {tab:'home',       label:'الرئيسية', ic:'home'},
+        {tab:'teachers',   label:'المعلمون', ic:'users'},
+        {tab:'teacherEval',label:'التقييم',  ic:'star'},
+        {tab:'staff',      label:'المهام',   ic:'clipboard'}
+      ]
+    : [
+        {tab:'home',    label:'الرئيسية',  ic:'home'},
+        {tab:'uploads', label:'رفع أعمالي', ic:'upload'},
+        {tab:'evals',   label:'تقييماتي',  ic:'star'},
+        {tab:'attend',  label:'تحضيري',    ic:'hand'}
+      ];
+
+  const bar=document.createElement('nav');
+  bar.className='mobile-bar';
+  bar.innerHTML=
+    main.map(s=>`
+      <button type="button" class="mb-item${current===s.tab?' active':''}"
+        onclick="mobileGo('${role}','${s.tab}')">
+        ${icon(s.ic,20)}
+        <span>${esc(s.label)}</span>
+      </button>`).join('')+
+    `<button type="button" class="mb-item" onclick="openMoreSheet('${role}')">
+      ${icon('dots',20)}
+      <span>المزيد</span>
+    </button>`;
+  screen.appendChild(bar);
+}
+
+function openMoreSheet(role){
+  closeEditModal();
+  const all=role==='admin'?MOBILE_SECTIONS_ADMIN:MOBILE_SECTIONS_TEACHER;
+  const skip=role==='admin'?['teachers','teacherEval','staff']:['uploads','evals','attend'];
+  const items=all.filter(s=>!skip.includes(s.tab));
+
+  const wrap=document.createElement('div');
+  wrap.id='editModal';
+  wrap.className='modal-backdrop';
+  wrap.innerHTML=`
+    <div class="modal-box" role="dialog">
+      <h3>الأقسام</h3>
+      <div class="home-grid">
+        ${items.map(s=>`
+          <button type="button" class="home-tile"
+            onclick="closeEditModal();mobileGo('${role}','${s.tab}')">
+            ${icon(s.ic,22)}
+            <span>${esc(s.label)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" onclick="closeEditModal()">إغلاق</button>
+      </div>
+    </div>`;
+  wrap.addEventListener('mousedown',e=>{
+    if(e.target===wrap) closeEditModal();
+  });
+  document.body.appendChild(wrap);
+}
+
+/* =========================================================
+   التصميم الموحد — مطابقة نموذج الشاشات (نسخة الاختبار فقط)
+   ========================================================= */
+Object.assign(ICONS,{
+  door:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  speaker:'<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/>',
+  cap:'<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5v4.5c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/>',
+  checkSq:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12.5 2.7 2.7L16.5 9"/>'
+});
+
+const MOCK_ADMIN_TILES=[
+  {tab:'rooms',      label:'القاعات والدورات', ic:'door'},
+  {tab:'teachers',   label:'المعلمون', ic:'users'},
+  {tab:'teacherEval',label:'تقييم المعلمين', ic:'star',
+    badge:()=>evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id)&&evDraftTotal(t.id,evWeek)<=0).length||0},
+  {tab:'students',   label:'الطلاب', ic:'cap'},
+  {tab:'reports',    label:'تقارير وملفات المعلمين', ic:'file'},
+  {tab:'announce',   label:'الإعلانات', ic:'speaker'},
+  {tab:'staff',      label:'المهام', ic:'checkSq'},
+  {tab:'export',     label:'التصدير', ic:'download'},
+  {tab:'settings',   label:'الإعدادات', ic:'gear'}
+];
+const MOCK_TEACHER_TILES=[
+  {tab:'uploads', label:'تقاريري وأعمالي', ic:'upload'},
+  {tab:'evals',   label:'تقييماتي', ic:'star'},
+  {tab:'attend',  label:'تحضيري', ic:'hand'},
+  {tab:'announce',label:'الإعلانات', ic:'bell'},
+  {tab:'settings',label:'الإعدادات', ic:'gear'}
+];
+const MOCK_BAR_ADMIN=[
+  {tab:'home',       label:'الرئيسية', ic:'home'},
+  {tab:'rooms',      label:'الدورات',  ic:'door'},
+  {tab:'teachers',   label:'المعلمون', ic:'users'},
+  {tab:'teacherEval',label:'التقييم',  ic:'star'}
+];
+const MOCK_BAR_TEACHER=[
+  {tab:'home',    label:'الرئيسية', ic:'home'},
+  {tab:'uploads', label:'تقاريري',  ic:'upload'},
+  {tab:'evals',   label:'تقييماتي', ic:'star'},
+  {tab:'attend',  label:'تحضيري',   ic:'hand'},
+  {tab:'announce',label:'الإعلانات',ic:'bell'}
+];
+const MOCK_TITLES_ADMIN={rooms:'القاعات والدورات',teachers:'المعلمون والمعلمات',teacherEval:'تقييم المعلمين',students:'الطلاب',staff:'الموظفون والمهام',reports:'تقارير وملفات المعلمين',announce:'الإعلانات',export:'التصدير',settings:'الإعدادات'};
+const MOCK_TITLES_TEACHER={reports:'تقاريري وأعمالي',uploads:'تقاريري وأعمالي',evals:'تقييماتي',attend:'تحضيري',announce:'الإعلانات',settings:'الإعدادات'};
+
+function mockSubHead(role){
+  const t=role==='admin'?MOCK_TITLES_ADMIN[adminTab]:MOCK_TITLES_TEACHER[teacherTab];
+  if(!t) return '';
+  return `<div class="mp-head">
+    <div class="mp-head-top">
+      <span class="mp-role">${role==='admin'?'إدارة':'معلم'}</span>
+      <button type="button" class="mp-back" onclick="mobileGo('${role}','home')" aria-label="رجوع">${icon('back',18)}</button>
+    </div>
+    <h2>${esc(t)}</h2>
+  </div>`;
+}
+
+function renderAdminHome(){
+  const crit=evCriteria();
+  const maxSum=crit.reduce((a,c)=>a+Number(c.max||0),0)||1;
+  const ts=evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id));
+  const scored=ts.filter(t=>evDraftTotal(t.id,evWeek)>0);
+  const pct=scored.length
+    ? Math.round(scored.reduce((a,t)=>a+Math.min(1,evDraftTotal(t.id,evWeek)/maxSum),0)/scored.length*100)
+    : 0;
+  const name=(currentProfile&&currentProfile.name)||((DATA.employees||[]).find(e=>e.id===currentEmployeeId)||{}).name||'الإدارة';
+  return `
+    <div class="mp-head">
+      <div class="mp-head-top">
+        <span class="mp-name">${esc(name)}</span>
+        <button type="button" class="mp-bell" onclick="mobileGo('admin','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
+      </div>
+      <h2>لوحة الإدارة</h2>
+      <div class="mp-sub">اختر القسم الذي تريده</div>
+    </div>
+    <button type="button" class="mp-evalcard" onclick="mobileGo('admin','teacherEval')">
+      <span class="mp-ec-text">
+        <b>التقييم الأسبوعي</b>
+        <span>${scored.length} من ${ts.length} معلمين أكملوا الرفع</span>
+      </span>
+      <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
+    </button>
+    <div class="home-grid">
+      ${MOCK_ADMIN_TILES.map(s=>{
+        const b=s.badge?s.badge():0;
+        return `<button type="button" class="home-tile" onclick="mobileGo('admin','${s.tab}')">
+          ${b?`<span class="mp-badge">${b}</span>`:''}
+          ${icon(s.ic,22)}
+          <span>${esc(s.label)}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderTeacherHome(){
+  const tid=currentTeacherId;
+  const week=upCurrentWeek(tid);
+  const mine=upTeacherUploads(tid).filter(u=>u.week===week);
+  const cats=new Set(mine.map(u=>u.category));
+  const pct=Math.round(cats.size/UPLOAD_CATEGORIES.length*100);
+  const name=(getTeacher(tid)||{}).name||'';
+  return `
+    <div class="mp-head">
+      <div class="mp-head-top">
+        <span class="mp-name">${esc(name)}</span>
+        <button type="button" class="mp-bell" onclick="mobileGo('teacher','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
+      </div>
+      <h2>أهلًا ${esc(name.split(' ')[0]||name)}</h2>
+      <div class="mp-sub">أعمالك هذا الأسبوع: ${mine.length} ${mine.length===1?'ملف':'ملفات'}</div>
+    </div>
+    <button type="button" class="mp-evalcard" onclick="mobileGo('teacher','uploads')">
+      <span class="mp-ec-text">
+        <b>تغطية الأسبوع ${week}</b>
+        <span>${cats.size} من ${UPLOAD_CATEGORIES.length} أقسام مرفوعة</span>
+      </span>
+      <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
+    </button>
+    <div class="home-grid">
+      ${MOCK_TEACHER_TILES.map(s=>`
+        <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
+          ${icon(s.ic,22)}
+          <span>${esc(s.label)}</span>
+        </button>`).join('')}
+    </div>`;
+}
+
+function renderMobileBar(role){
+  const screen=$(role==='admin'?'screen-admin':'screen-teacher');
+  if(!screen) return;
+  screen.querySelector('.mobile-bar')?.remove();
+  const current=role==='admin'?adminTab:teacherTab;
+  const main=role==='admin'?MOCK_BAR_ADMIN:MOCK_BAR_TEACHER;
+  const moreActive=role==='admin'&&!main.some(s=>s.tab===current);
+  const bar=document.createElement('nav');
+  bar.className='mobile-bar';
+  bar.innerHTML=main.map(s=>`
+    <button type="button" class="mb-item${current===s.tab?' active':''}"
+      onclick="mobileGo('${role}','${s.tab}')">
+      ${icon(s.ic,20)}
+      <span>${esc(s.label)}</span>
+    </button>`).join('')+
+    (role==='admin'
+      ? `<button type="button" class="mb-item${moreActive?' active':''}" onclick="openMoreSheet('admin')">
+          ${icon('dots',20)}
+          <span>المزيد</span>
+        </button>`
+      : '');
+  screen.appendChild(bar);
+}
+
+function openMoreSheet(role){
+  closeEditModal();
+  const tiles=role==='admin'?MOCK_ADMIN_TILES:MOCK_TEACHER_TILES;
+  const main=role==='admin'?MOCK_BAR_ADMIN:MOCK_BAR_TEACHER;
+  const items=tiles.filter(s=>!main.some(m=>m.tab===s.tab));
+  const wrap=document.createElement('div');
+  wrap.id='editModal';
+  wrap.className='modal-backdrop';
+  wrap.innerHTML=`
+    <div class="modal-box" role="dialog">
+      <h3>الأقسام</h3>
+      <div class="home-grid">
+        ${items.map(s=>`
+          <button type="button" class="home-tile"
+            onclick="closeEditModal();mobileGo('${role}','${s.tab}')">
+            ${icon(s.ic,22)}
+            <span>${esc(s.label)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" onclick="closeEditModal()">إغلاق</button>
+      </div>
+    </div>`;
+  wrap.addEventListener('mousedown',e=>{
+    if(e.target===wrap) closeEditModal();
+  });
+  document.body.appendChild(wrap);
+}
+
+function renderAdmin(){
+  renderHeaderActions();
+  renderAdminNav();
+  const m=$('adminMain');
+  if(!m) return;
+  const views={
+    home:renderAdminHome,
+    rooms:renderAdminRooms,
+    teachers:renderAdminTeachers,
+    teacherEval:renderAdminTeacherEval,
+    students:renderAdminStudents,
+    reports:renderAdminReportsHub,
+    uploads:renderAdminReportsHub,
+    announce:renderAdminAnnouncements,
+    staff:renderAdminStaff,
+    export:renderAdminExport,
+    settings:renderAdminSettings
+  };
+  m.innerHTML=(adminTab==='home'?'':mockSubHead('admin'))+views[adminTab]();
+  renderMobileBar('admin');
+}
+
+function renderTeacher(){
+  renderHeaderActions();
+  renderTeacherNav();
+  const m=$('teacherMain');
+  if(!m) return;
+  const views={
+    home:renderTeacherHome,
+    reports:renderTeacherHub,
+    uploads:renderTeacherHub,
+    evals:renderTeacherEvals,
+    attend:renderTeacherAttendance,
+    announce:renderTeacherAnnouncements,
+    settings:renderTeacherSettings
+  };
+  m.innerHTML=(teacherTab==='home'?'':mockSubHead('teacher'))+views[teacherTab]();
+  renderMobileBar('teacher');
+}
+
+function renderTeacherHub(){
+  return renderTeacherUploads()
+    +`<div class="up-list-title" style="margin:16px 0 4px;">📝 التقرير الأسبوعي</div>`
+    +renderTeacherReports();
+}
+
+function renderAdminReportsHub(){
+  return renderAdminReports()
+    +`<div class="up-list-title" style="margin:18px 0 4px;">📎 ملفات المعلمين المرفوعة</div>`
+    +renderAdminUploads();
+}
+
+function renderAdminUploads(){
+  const list=(DATA.teacherUploads||[]).slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  const byT={};
+  list.forEach(u=>{(byT[u.teacherId]=byT[u.teacherId]||[]).push(u);});
+  const tids=Object.keys(byT).sort((a,b)=>(getTeacher(a)?.name||'').localeCompare(getTeacher(b)?.name||'','ar'));
+  return panel('رفعات المعلمين', tids.length? tids.map(tid=>{
+    const t=getTeacher(tid);
+    const files=byT[tid];
+    return `<div class="card-inner" style="margin-bottom:12px;">
+      <h3>${esc(t?.name||'معلم')} <span class="hint">${files.length} ${files.length===1?'ملف':'ملفات'}</span></h3>
+      <div class="up-list">${files.map(u=>upItemHtml(u,true)).join('')}</div>
+    </div>`;
+  }).join(''):'<div class="notice">لا توجد ملفات مرفوعة بعد.</div>');
+}
+
+function upPickCat(k){
+  const s=$('upCat');
+  if(s) s.value=k;
+  document.querySelectorAll('#upChips .mp-chip').forEach(c=>
+    c.classList.toggle('active',c.dataset.upcat===k));
+}
+
+function renderTeacherUploads(){
+  const tid=currentTeacherId;
+  const mine=upTeacherUploads(tid);
+  const week=upCurrentWeek(tid);
+  const wk=mine.filter(u=>u.week===week);
+  return panel('رفع أعمالي',`
+    <div class="mp-chips" id="upChips">
+      ${UPLOAD_CATEGORIES.map((c,i)=>`
+        <button type="button" class="mp-chip${i===0?' active':''}" data-upcat="${c.key}"
+          onclick="upPickCat('${c.key}')">${esc(c.label)}</button>`).join('')}
+    </div>
+    <select id="upCat" hidden>
+      ${UPLOAD_CATEGORIES.map(c=>`<option value="${c.key}">${esc(c.label)}</option>`).join('')}
+    </select>
+    <div class="mp-upbtns">
+      <button type="button" class="mp-upbtn" onclick="upPick('photo')">
+        <span class="ub-ic">${icon('camera',22)}</span>تصوير صورة
+      </button>
+      <button type="button" class="mp-upbtn" onclick="upPick('video')">
+        <span class="ub-ic">${icon('video',22)}</span>تصوير مقطع
+      </button>
+      <button type="button" class="mp-upbtn" onclick="upPick('file')">
+        <span class="ub-ic">${icon('upload',22)}</span>رفع ملف
+      </button>
+    </div>
+    <input type="file" id="upInputPhoto" accept="image/*" capture="environment" hidden onchange="upHandleFiles(this)">
+    <input type="file" id="upInputVideo" accept="video/*" capture="environment" hidden onchange="upHandleFiles(this)">
+    <input type="file" id="upInputFile" multiple hidden onchange="upHandleFiles(this)">
+    <div class="card-inner mp-files">
+      <h3>ملفاتي هذا الأسبوع</h3>
+      ${wk.length
+        ? wk.map(u=>`
+          <div class="up-item">
+            <div class="up-item-main">
+              <span class="up-fic">${icon(u.mimeType&&u.mimeType.startsWith('image')?'camera':'file',18)}</span>
+              <span class="up-name">${esc(u.fileName)}</span>
+              <span class="up-meta">${esc(upCatLabel(u.category))} · ${upFmtSize(u.sizeBytes)}</span>
+            </div>
+            <div class="up-item-actions">
+              <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
+              <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>
+            </div>
+          </div>`).join('')
+        : '<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
+    </div>
+  `);
+}
+
+function renderTeacherAttendance(){
+  const rec=attTodayRec();
+  const cfg=attCourseCfg();
+  const mine=(DATA.attendance||[])
+    .filter(r=>r.teacherId===currentTeacherId)
+    .sort((a,b)=>b.date.localeCompare(a.date))
+    .slice(0,14);
+  const fmtT=ts=>new Date(ts).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
+  const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('ar-SA',{weekday:'long',day:'numeric',month:'long'});
+
+  const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const now=new Date();
+  const todayIso=isoLocal(now);
+  const dow=(now.getDay()+1)%7;
+  const sat=new Date(now); sat.setDate(now.getDate()-dow);
+  const names=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+  const byDate={};
+  (DATA.attendance||[]).filter(r=>r.teacherId===currentTeacherId).forEach(r=>{byDate[r.date]=r;});
+  const days=names.map((n,i)=>{
+    const d=new Date(sat); d.setDate(sat.getDate()+i);
+    const iso=isoLocal(d);
+    const r=byDate[iso];
+    let cls='';
+    if(r){const st=attStatus(r); cls=st==='حاضر'?'g':st==='متأخر'?'y':'r';}
+    return `<div class="mp-day ${cls}${iso===todayIso?' today':''}">${n}</div>`;
+  }).join('');
+
+  return panel('تحضيري',`
+    <div class="card-inner" style="text-align:center;padding:26px 16px;">
+      ${
+        rec
+        ? `
+          <div class="mp-fp done">${icon('checkCircle',52)}</div>
+          <h3 style="margin:8px 0 8px;">تسجيل الحضور</h3>
+          <span class="mp-status-pill">${attStatus(rec)} ${fmtT(rec.ts)}</span>
+        `
+        : `
+          <button type="button" class="mp-fp" onclick="teacherCheckIn()" aria-label="تسجيل الحضور">${icon('hand',52)}</button>
+          <h3 style="margin:8px 0 8px;">تسجيل الحضور</h3>
+        `
+      }
+      <div class="hint" style="margin-top:10px;">
+        حاضر حتى ${attLimit(cfg.graceMinutes)} · متأخر حتى ${attLimit(cfg.absentAfterMinutes)}
+      </div>
+    </div>
+    <div class="card-inner" style="margin-top:14px;">
+      <h3>هذا الأسبوع</h3>
+      <div class="mp-days">${days}</div>
+    </div>
+    <div class="card-inner" style="margin-top:14px;">
+      <h3>سجل حضوري</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>اليوم</th><th>وقت البصمة</th><th>الحالة</th></tr></thead>
+          <tbody>
+            ${
+              mine.length
+              ? mine.map(r=>`
+                  <tr>
+                    <td>${fmtD(r.date)}</td>
+                    <td>${fmtT(r.ts)}</td>
+                    <td><b class="${attStatus(r)==='حاضر'?'':'warn'}">${attStatus(r)}</b></td>
+                  </tr>`).join('')
+              : '<tr><td colspan="3">لا توجد بصمات مسجلة بعد.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `);
+}
