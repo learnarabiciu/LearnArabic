@@ -12877,7 +12877,6 @@ function renderTeacherHome(){
         <span>تغطية الأسبوع ${week}</span>
       </div>
     </div>
-    ${pushPromptHtml()}
     <div class="home-grid">
       ${MOBILE_SECTIONS_TEACHER.map(s=>`
         <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
@@ -13073,6 +13072,7 @@ function renderTeacherHome(){
       </span>
       <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
     </button>
+    ${pushPromptHtml()}
     <div class="home-grid">
       ${MOCK_TEACHER_TILES.map(s=>`
         <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
