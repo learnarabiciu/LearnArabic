@@ -2892,8 +2892,7 @@ function renderAdminTeacherEval(){
     </div>
 
     ${(()=>{
-      const v=new URLSearchParams(location.search).get('tabs');
-      if(!v) return '';
+      const v=new URLSearchParams(location.search).get('tabs')||'grid';
       const T=[
         ['score','التقييم الأسبوعي','star'],
         ['attend','الحضور والبصمة','hand'],
