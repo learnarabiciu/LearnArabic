@@ -548,7 +548,8 @@ function mapTeacher(r){
     gender:r.gender||'',
     lastSeenAnnounce:r.last_seen_announce||null,
     driveFolderId:r.drive_folder_id||'',
-    driveFolderUrl:r.drive_folder_url||''
+    driveFolderUrl:r.drive_folder_url||'',
+    email:r.email||''
   };
 }
 
@@ -1745,6 +1746,11 @@ function renderAdminTeachers(){
         class="input"
         placeholder="رقم الجوال">
 
+      <input
+        id="teacherEmail"
+        class="input"
+        placeholder="الإيميل (اختياري)">
+
       <select
         id="teacherGender"
         class="input">
@@ -1773,6 +1779,7 @@ function renderAdminTeachers(){
 
             <th>الاسم</th>
             <th>الجوال</th>
+            <th>الإيميل</th>
             <th>الفئة</th>
             <th>كود الدخول</th>
             <th>القاعات</th>
@@ -1795,6 +1802,10 @@ function renderAdminTeachers(){
 
               <td>
                 ${esc(t.phone)}
+              </td>
+
+              <td>
+                ${t.email?esc(t.email):'<span class="hint" style="margin:0;">-</span>'}
               </td>
 
               <td>
@@ -1885,6 +1896,9 @@ async function addTeacher(e){
 
         phone:
           $('teacherPhone').value.trim(),
+
+        email:
+          $('teacherEmail').value.trim()||null,
 
         gender:
           $('teacherGender').value,
@@ -10683,6 +10697,7 @@ function editTeacher(id){
     fields:[
       {key:'name',label:'الاسم',value:t.name,required:true},
       {key:'phone',label:'الجوال',value:t.phone},
+      {key:'email',label:'الإيميل',value:t.email||''},
       {key:'gender',label:'الفئة',type:'select',value:t.gender||'',
         options:[
           {value:'',label:'غير محدد'},
@@ -10696,6 +10711,7 @@ function editTeacher(id){
       const row=await updateRow('teachers',id,{
         name:v.name,
         phone:v.phone,
+        email:v.email||null,
         gender:v.gender||null
       });
 
