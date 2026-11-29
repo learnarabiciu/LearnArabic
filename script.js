@@ -573,6 +573,8 @@ function mapRoom(r){
     course:r.course||'',
     teacherId:r.teacher_id||null,
     groupName:r.group_name||'',
+    startDate:r.start_date||null,
+    endDate:r.end_date||null,
     durationDays:
       r.duration_days ||
       (r.duration_weeks?r.duration_weeks*7:null),
@@ -2178,7 +2180,9 @@ const EV_LOGO_ORG = 'assets/logo-saqifah.png';
 
 let evTab = 'score';
 let evWeek = 1;
+let evGroup = '';
 let evReportWeek = 1;
+let evReportGroup = '';
 let evDraft = {};
 let evCritEditorOpen = false;
 let evCertEditorOpen = false;
@@ -2188,7 +2192,7 @@ let evDeductTeacher = '';
 const evSaveTimers = {};
 
 function evEmptySettings(){
-  return {course:null, criteria:null, cert:null, report:null, reportNotes:{}, weekTypes:{}, courseEvals:{}, employeeShortNames:{}};
+  return {course:null, criteria:null, cert:null, report:null, reportNotes:{}, weekTypes:{}, courseWeeks:{}, courseEvals:{}, employeeShortNames:{}, driveSyncRequest:null, driveSyncStatus:null, storageReport:null};
 }
 
 function mapTeacherScore(r){
@@ -2196,6 +2200,7 @@ function mapTeacherScore(r){
     id:r.id,
     teacherId:r.teacher_id,
     week:Number(r.week||1),
+    groupName:r.group_name||'',
     scores:r.scores||{}
   };
 }
@@ -2535,6 +2540,10 @@ async function loadEvalData(){
       if(r.key==='report')       DATA.evalSettings.report=r.value;
       if(r.key==='report_notes') DATA.evalSettings.reportNotes=r.value||{};
       if(r.key==='week_types')   DATA.evalSettings.weekTypes=r.value||{};
+      if(r.key==='course_weeks') DATA.evalSettings.courseWeeks=r.value||{};
+      if(r.key==='drive_sync_request') DATA.evalSettings.driveSyncRequest=r.value||null;
+      if(r.key==='drive_sync_status') DATA.evalSettings.driveSyncStatus=r.value||null;
+      if(r.key==='storage_report') DATA.evalSettings.storageReport=r.value||null;
       if(r.key==='course_evals') DATA.evalSettings.courseEvals=r.value||{};
       if(r.key==='attendance')   DATA.attendance=r.value||[];
       if(r.key==='employee_short_names') DATA.evalSettings.employeeShortNames=r.value||{};
@@ -2564,6 +2573,10 @@ async function evSaveSetting(key){
     report:s.report,
     report_notes:s.reportNotes,
     week_types:s.weekTypes,
+    course_weeks:s.courseWeeks,
+    drive_sync_request:s.driveSyncRequest,
+    drive_sync_status:s.driveSyncStatus,
+    storage_report:s.storageReport,
     course_evals:s.courseEvals,
     employee_short_names:s.employeeShortNames,
     attendance:DATA.attendance
@@ -2615,7 +2628,7 @@ function evEnsureCriteria(){
 
 function evCourseName(){
 
-  return DATA.evalSettings.course?.name || 'دورة تعلّم العربية';
+  return evGroup || DATA.evalSettings.course?.name || 'دورة تعلّم العربية';
 }
 
 function evCourseWeeks(){
@@ -2630,16 +2643,54 @@ function evCourseWeeks(){
   return fromRooms||4;
 }
 
-function evScoreRow(tid,week){
+/* عدد أسابيع دورة محددة (من القاعات، مع إمكانية التعديل اليدوي) */
+function evGroupWeeks(group){
+
+  const o=Number(DATA.evalSettings.courseWeeks?.[group]);
+
+  if(o>0) return o;
+
+  const fromRooms=
+    Math.max(
+      0,
+      ...DATA.rooms
+        .filter(r=>r.groupName===group)
+        .map(r=>r.durationWeeks||0)
+    );
+
+  return fromRooms||1;
+}
+
+function evSetCourseWeeks(group,value){
+
+  DATA.evalSettings.courseWeeks=
+    DATA.evalSettings.courseWeeks||{};
+
+  DATA.evalSettings.courseWeeks[group]=
+    Math.max(1,Number(value)||1);
+
+  evQueueSave('course_weeks');
+
+  if(evWeek>evGroupWeeks(group)){
+    evWeek=1;
+  }
+
+  renderAdmin();
+}
+
+function evScoreRow(tid,week,group){
 
   return DATA.teacherScores.find(
-    r=>r.teacherId===tid && r.week===week
+    r=>
+      r.teacherId===tid &&
+      r.week===week &&
+      (group===undefined || (r.groupName||'')===(group||''))
   );
 }
 
-function evWeekTotal(tid,week){
+function evWeekTotal(tid,week,group){
 
-  const row=evScoreRow(tid,week);
+  const row=evScoreRow(tid,week,group);
 
   if(!row) return 0;
 
@@ -2683,11 +2734,11 @@ function getTeacherAverage(teacherId){
   return Math.round(total/(max*weeks.length)*100);
 }
 
-function evTeachersSorted(){
+function evTeachersSorted(list){
 
   const order={m:0,f:1,'':2};
 
-  return DATA.teachers
+  return (list||DATA.teachers)
     .slice()
     .sort((a,b)=>
       (order[a.gender||'']-order[b.gender||''])
@@ -2695,9 +2746,12 @@ function evTeachersSorted(){
 }
 
 /* معلّم دورته أقل من أسبوع: يُستبعد من التقييم الأسبوعي فقط */
-function evShortCourseTeacher(tid){
+function evShortCourseTeacher(tid,group){
 
-  const rooms=DATA.rooms.filter(r=>r.teacherId===tid);
+  const rooms=DATA.rooms.filter(r=>
+    r.teacherId===tid &&
+    (group===undefined || r.groupName===group)
+  );
 
   return (
     rooms.length>0 &&
@@ -2785,8 +2839,6 @@ function renderAdminTeacherEval(){
 
   const tabs=[
     ['score','التقييم الأسبوعي'],
-    ['courses','تقييم الدورات'],
-    ['record','السجل المستمر'],
     ['attend','الحضور والبصمة'],
     ['board','لوحة المتصدّرين'],
     ['report',icon('file')+' التقرير الأسبوعي'],
@@ -2796,8 +2848,6 @@ function renderAdminTeacherEval(){
 
   const bodies={
     score:renderEvScore,
-    courses:renderEvCourses,
-    record:renderEvRecord,
     attend:renderEvAttendance,
     board:renderEvBoard,
     report:renderEvReport,
@@ -2823,7 +2873,7 @@ function renderAdminTeacherEval(){
 
     ${
       DATA.teachers.length
-      ? bodies[evTab]()
+      ? (bodies[evTab]||renderEvScore)()
       : `
         <div class="notice">
           أضف المعلمين والمعلمات أولاً من قسم "المعلمون والمعلمات"،
@@ -3090,25 +3140,27 @@ function renderEvRecord(){
 
 /* ---------- 1) التقييم الأسبوعي ---------- */
 
-function evDraftWeek(week){
+function evDraftWeek(week,group){
 
-  if(!evDraft[week]) evDraft[week]={};
+  const key=(group||'')+'|'+week;
 
-  DATA.teachers.forEach(t=>{
+  if(!evDraft[key]) evDraft[key]={};
+
+  evTeachersSorted().forEach(t=>{
 
     /* الدرجات المحفوظة تملأ الفراغ، والمدخلات اليدوية تبقى */
-    evDraft[week][t.id]={
-      ...(evScoreRow(t.id,week)?.scores||{}),
-      ...(evDraft[week][t.id]||{})
+    evDraft[key][t.id]={
+      ...(evScoreRow(t.id,week,group)?.scores||{}),
+      ...(evDraft[key][t.id]||{})
     };
   });
 
-  return evDraft[week];
+  return evDraft[key];
 }
 
-function evDraftTotal(tid,week){
+function evDraftTotal(tid,week,group){
 
-  const d=evDraftWeek(week)[tid]||{};
+  const d=evDraftWeek(week,group)[tid]||{};
 
   return evCriteria().reduce(
     (s,c)=>s+(Number(d[c.key])||0),
@@ -3120,7 +3172,12 @@ function renderEvScoreTable(){
 
   const crit=evCriteria();
 
-  const draft=evDraftWeek(evWeek);
+  const draft=evDraftWeek(evWeek,evGroup);
+
+  const teachers=evTeachersSorted(evCourseTeachers(evGroup));
+
+  const shortList=
+    teachers.filter(t=>evShortCourseTeacher(t.id,evGroup));
 
   return `
 
@@ -3133,12 +3190,13 @@ function renderEvScoreTable(){
             <th>${esc(c.label)}<small>من ${c.max}</small></th>
           `).join('')}
           <th>الإجمالي</th>
+          <th>المستمر<small>كل الدورات</small></th>
         </tr>
       </thead>
 
       <tbody>
 
-        ${evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id)).map(t=>`
+        ${teachers.filter(t=>!evShortCourseTeacher(t.id,evGroup)).map(t=>`
 
           <tr>
 
@@ -3169,7 +3227,11 @@ function renderEvScoreTable(){
             <td
               class="total-cell"
               data-total-for="${t.id}">
-              ${evDraftTotal(t.id,evWeek)}
+              ${evDraftTotal(t.id,evWeek,evGroup)}
+            </td>
+
+            <td class="total-cell" title="مجموع نقاطه في كل الدورات">
+              ${evCumulative(t.id)}
             </td>
 
           </tr>
@@ -3181,12 +3243,12 @@ function renderEvScoreTable(){
     </table>
 
     ${
-      evTeachersSorted().some(t=>evShortCourseTeacher(t.id))
+      shortList.length
       ? `
         <div class="notice" style="margin-top:10px;">
-          خارج التقييم الأسبوعي (دورة أقل من أسبوع)، ويدخلون في
-          التقويم المستمر:
-          ${evTeachersSorted().filter(t=>evShortCourseTeacher(t.id)).map(t=>esc(t.name)).join('، ')}
+          خارج التقييم الأسبوعي لهذه الدورة (دورة أقل من أسبوع)،
+          ويدخلون في التقييم المستمر:
+          ${shortList.map(t=>esc(t.name)).join('، ')}
         </div>
       `
       : ''
@@ -3214,7 +3276,7 @@ function evOnScore(inp){
 
   v=Math.max(0,Math.min(max,v));
 
-  evDraftWeek(evWeek)[inp.dataset.t][inp.dataset.k]=v;
+  evDraftWeek(evWeek,evGroup)[inp.dataset.t][inp.dataset.k]=v;
 
   const cell=
     document.querySelector(
@@ -3222,7 +3284,7 @@ function evOnScore(inp){
     );
 
   if(cell){
-    cell.textContent=evDraftTotal(inp.dataset.t,evWeek);
+    cell.textContent=evDraftTotal(inp.dataset.t,evWeek,evGroup);
   }
 }
 
@@ -3425,25 +3487,82 @@ function evSetCourse(field,value){
 
 function renderEvScore(){
 
-  const weeks=evCourseWeeks();
+  const courses=evCourseNames();
+
+  if(!courses.length){
+    return `
+      <div class="notice">
+        لا توجد دورات بقاعات بعد. أضف القاعات والمعلمين أولاً من قسم
+        "القاعات والدورات".
+      </div>
+    `;
+  }
+
+  if(evGroup && !courses.includes(evGroup)) evGroup='';
+
+  if(!evGroup){
+
+    return `
+      <div class="notice">
+        كل دورة مستقلة بتقييمها وأسابيعها. اختر الدورة لعرض معلميها
+        وتقييمهم الأسبوعي — والتقييم المستمر يجمع تقييمات المعلم في كل
+        دوراته تلقائيًا.
+      </div>
+
+      <div class="ev-course-grid">
+        ${courses.map(g=>{
+
+          const gRooms=DATA.rooms.filter(r=>r.groupName===g);
+          const weeks=evGroupWeeks(g);
+          const teachers=evCourseTeachers(g);
+          const start=gRooms.map(r=>r.startDate).filter(Boolean).sort()[0];
+          const end=gRooms.map(r=>r.endDate).filter(Boolean).sort().slice(-1)[0];
+
+          return `
+            <button
+              type="button"
+              class="ev-course-card"
+              onclick="evGroup='${esc(g)}';evWeek=1;renderAdmin()">
+              <h3>${esc(g)}</h3>
+              <div class="group-meta">
+                ${teachers.length} معلم/ة · ${weeks===1?'أسبوع واحد':weeks===2?'أسبوعان':weeks+' أسابيع'}
+              </div>
+              ${start?`
+                <div class="group-meta">
+                  ${esc(start)} ← ${esc(end||'')}
+                </div>
+              `:''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  const weeks=evGroupWeeks(evGroup);
+
+  if(evWeek>weeks) evWeek=1;
 
   const noGender=
-    DATA.teachers.filter(t=>!t.gender).length;
+    evCourseTeachers(evGroup).filter(t=>!t.gender).length;
 
   return `
+
+    <div class="toolbar" style="margin-bottom:10px;">
+
+      <button
+        class="btn ghost small"
+        onclick="evGroup='';renderAdmin()">
+        ‹ كل الدورات
+      </button>
+
+      <h3 style="margin:0;">${esc(evGroup)}</h3>
+
+    </div>
 
     <div class="card-inner">
 
       <div class="form-grid" style="margin-bottom:0;">
-
-        <label class="field">
-          <span class="modal-label">اسم الدورة</span>
-          <input
-            class="input"
-            value="${esc(DATA.evalSettings.course?.name||'')}"
-            placeholder="مثال: دورة تعلّم العربية - الدفعة الثالثة"
-            onchange="evSetCourse('name',this.value)">
-        </label>
 
         <label class="field">
           <span class="modal-label">مدة الدورة (بالأسابيع)</span>
@@ -3453,7 +3572,7 @@ function renderEvScore(){
             min="1"
             max="52"
             value="${weeks}"
-            onchange="evSetCourse('weeks',this.value)">
+            onchange="evSetCourseWeeks('${esc(evGroup)}',this.value)">
         </label>
 
         <label class="field">
@@ -3462,7 +3581,7 @@ function renderEvScore(){
             class="input"
             onchange="evWeekType(this.value)">
             ${['تقييم دورة','متابعة مستمرة'].map(o=>`
-              <option value="${o}" ${((DATA.evalSettings.weekTypes||{})[evWeek]||'تقييم دورة')===o?'selected':''}>${o}</option>
+              <option value="${o}" ${((DATA.evalSettings.weekTypes||{})[evGroup+'|'+evWeek]||'تقييم دورة')===o?'selected':''}>${o}</option>
             `).join('')}
           </select>
         </label>
@@ -3533,7 +3652,7 @@ function renderEvScore(){
       <button
         class="btn primary"
         onclick="evSaveWeek()">
-        حفظ درجات الأسبوع ${evWeek}
+        حفظ درجات الأسبوع ${evWeek} — ${esc(evGroup)}
       </button>
 
     </div>
@@ -3544,7 +3663,7 @@ function evStepWeek(d){
 
   const next=evWeek+d;
 
-  if(next<1 || next>evCourseWeeks()) return;
+  if(next<1 || next>evGroupWeeks(evGroup)) return;
 
   evWeek=next;
 
@@ -3555,20 +3674,23 @@ async function evSaveWeek(){
 
   const week=evWeek;
 
-  const draft=evDraftWeek(week);
+  const group=evGroup;
+
+  const draft=evDraftWeek(week,group);
 
   const rows=
-    DATA.teachers
+    evCourseTeachers(group)
       .map(t=>({
         teacher_id:t.id,
         week,
+        group_name:group,
         scores:draft[t.id]||{},
         updated_at:new Date().toISOString()
       }))
-      .filter(r=>!evShortCourseTeacher(r.teacher_id))
+      .filter(r=>!evShortCourseTeacher(r.teacher_id,group))
       .filter(r=>
         Object.keys(r.scores).length ||
-        evScoreRow(r.teacher_id,week)
+        evScoreRow(r.teacher_id,week,group)
       );
 
   if(!rows.length){
@@ -3582,7 +3704,7 @@ async function evSaveWeek(){
     const saved=await sb(
       db()
       .from('teacher_scores')
-      .upsert(rows,{onConflict:'teacher_id,week'})
+      .upsert(rows,{onConflict:'teacher_id,week,group_name'})
       .select()
     );
 
@@ -3590,20 +3712,21 @@ async function evSaveWeek(){
 
       DATA.teacherScores=
         DATA.teacherScores.filter(
-          x=>!(x.teacherId===n.teacherId && x.week===n.week)
+          x=>!(
+            x.teacherId===n.teacherId &&
+            x.week===n.week &&
+            (x.groupName||'')===(n.groupName||'')
+          )
         );
 
       DATA.teacherScores.push(n);
     });
 
-    toast(`تم حفظ درجات الأسبوع ${week}`);
+    toast(`تم حفظ درجات الأسبوع ${week} — ${group}`);
 
   }catch(x){
 
-    toast(
-      'تعذر الحفظ — تأكد من تشغيل v3_setup.sql. '+friendlyError(x),
-      true
-    );
+    toast(friendlyError(x),true);
   }
 }
 
@@ -3830,11 +3953,11 @@ function evReport(){
   );
 }
 
-function evReportRanking(week){
+function evReportRanking(week,group){
 
   const ranked=
-    DATA.teachers
-      .map(t=>({...t,total:evWeekTotal(t.id,week)}))
+    (group?evCourseTeachers(group):DATA.teachers)
+      .map(t=>({...t,total:evWeekTotal(t.id,week,group)}))
       .sort((a,b)=>b.total-a.total);
 
   let lastTotal=null,lastRank=0;
@@ -3852,19 +3975,19 @@ function evReportRanking(week){
   return ranked;
 }
 
-function evReportHTML(week){
+function evReportHTML(week,group){
 
   const r=evReport();
   const crit=evCriteria();
-  const ranked=evReportRanking(week);
+  const ranked=evReportRanking(week,group);
   const maxWeek=evMaxPerWeek();
   const hasData=ranked.some(t=>t.total>0);
   const {hijri,greg}=evTodayStrings();
-  const course=evCourseName();
-  const weeks=evCourseWeeks();
+  const course=group||evCourseName();
+  const weeks=group?evGroupWeeks(group):evCourseWeeks();
   const vars={week,weeks,course};
   const notes=
-    String((DATA.evalSettings.reportNotes||{})[week]||'').trim();
+    String((DATA.evalSettings.reportNotes||{})[(group||'')+'|'+week]||'').trim();
 
   const bestOf=g=>{
 
@@ -3897,7 +4020,7 @@ function evReportHTML(week){
       : 0;
 
   const cell=(t,cr)=>
-    Number(evScoreRow(t.id,week)?.scores?.[cr.key])||0;
+    Number(evScoreRow(t.id,week,group)?.scores?.[cr.key])||0;
 
   const rows=ranked.map((t,i)=>`
 
@@ -4115,7 +4238,7 @@ function evReportFieldHTML(f,r){
           class="input"
           rows="5"
           placeholder="اكتب هنا أي ملاحظات أو توصيات للمدير عن هذا الأسبوع…"
-          oninput="evRepNotes(this.value)">${esc((DATA.evalSettings.reportNotes||{})[evReportWeek]||'')}</textarea>
+          oninput="evRepNotes(this.value)">${esc((DATA.evalSettings.reportNotes||{})[(evReportGroup||'')+'|'+evReportWeek]||'')}</textarea>
       </label>
     `;
   }
@@ -4188,7 +4311,14 @@ function evReportFieldHTML(f,r){
 
 function renderEvReport(){
 
-  const weeks=evCourseWeeks();
+  const courses=evCourseNames();
+
+  if(evReportGroup && !courses.includes(evReportGroup)) evReportGroup='';
+
+  if(!evReportGroup) evReportGroup=evGroup||courses[0]||'';
+
+  const weeks=
+    evReportGroup?evGroupWeeks(evReportGroup):evCourseWeeks();
 
   if(evReportWeek<1 || evReportWeek>weeks){
     evReportWeek=1;
@@ -4199,6 +4329,21 @@ function renderEvReport(){
   return `
 
     <div class="toolbar">
+
+      ${courses.length?`
+        <select
+          class="input"
+          style="width:auto;"
+          onchange="evReportGroup=this.value;evReportWeek=1;renderAdmin()">
+          ${courses.map(g=>`
+            <option
+              value="${esc(g)}"
+              ${evReportGroup===g?'selected':''}>
+              ${esc(g)}
+            </option>
+          `).join('')}
+        </select>
+      `:''}
 
       <select
         class="input"
@@ -4287,7 +4432,7 @@ function renderEvReport(){
     </aside>
 
     <div id="evReportWrap">
-      ${evReportHTML(evReportWeek)}
+      ${evReportHTML(evReportWeek,evReportGroup)}
     </div>
   `;
 }
@@ -4297,7 +4442,7 @@ function evRefreshReport(){
   const w=$('evReportWrap');
 
   if(w){
-    w.innerHTML=evReportHTML(evReportWeek);
+    w.innerHTML=evReportHTML(evReportWeek,evReportGroup);
   }
 }
 
@@ -4308,7 +4453,7 @@ function evSyncNotes(){
   if(!ta) return;
 
   ta.value=
-    (DATA.evalSettings.reportNotes||{})[evReportWeek]||'';
+    (DATA.evalSettings.reportNotes||{})[(evReportGroup||'')+'|'+evReportWeek]||'';
 
   const lb=$('evRepNotesLabel');
 
@@ -4342,7 +4487,7 @@ function evRepNotes(value){
 
   DATA.evalSettings.reportNotes={
     ...(DATA.evalSettings.reportNotes||{}),
-    [evReportWeek]:value
+    [(evReportGroup||'')+'|'+evReportWeek]:value
   };
 
   evQueueSave('report_notes');
@@ -4426,8 +4571,8 @@ function evPrintReport(){
 
   evPrint(
     'report',
-    `التقرير الأسبوعي - الأسبوع ${evReportWeek} - ${evCourseName()}`,
-    evReportHTML(evReportWeek)
+    `التقرير الأسبوعي - الأسبوع ${evReportWeek} - ${evReportGroup||evCourseName()}`,
+    evReportHTML(evReportWeek,evReportGroup)
   );
 }
 
@@ -4862,12 +5007,25 @@ async function evImportWorkbook(wb){
 
     if(info){
 
-      DATA.evalSettings.course={
-        name:info['اسم الدورة']||evCourseName(),
-        weeks:Number(info['مدة الدورة (أسابيع)'])||evCourseWeeks()
-      };
+      if(evGroup){
 
-      evQueueSave('course');
+        DATA.evalSettings.courseWeeks=
+          DATA.evalSettings.courseWeeks||{};
+
+        DATA.evalSettings.courseWeeks[evGroup]=
+          Number(info['مدة الدورة (أسابيع)'])||evGroupWeeks(evGroup);
+
+        evQueueSave('course_weeks');
+
+      }else{
+
+        DATA.evalSettings.course={
+          name:info['اسم الدورة']||evCourseName(),
+          weeks:Number(info['مدة الدورة (أسابيع)'])||evCourseWeeks()
+        };
+
+        evQueueSave('course');
+      }
     }
 
     const critRows=sheet('المعايير');
@@ -4905,6 +5063,7 @@ async function evImportWorkbook(wb){
         rows.push({
           teacher_id:t.id,
           week:ws.week,
+          group_name:evGroup||'',
           scores,
           updated_at:new Date().toISOString()
         });
@@ -4916,7 +5075,7 @@ async function evImportWorkbook(wb){
       await sb(
         db()
         .from('teacher_scores')
-        .upsert(rows,{onConflict:'teacher_id,week'})
+        .upsert(rows,{onConflict:'teacher_id,week,group_name'})
       );
     }
 
@@ -6546,7 +6705,7 @@ function renderTeacher(){
 function evWeekType(v){
 
   DATA.evalSettings.weekTypes=DATA.evalSettings.weekTypes||{};
-  DATA.evalSettings.weekTypes[evWeek]=v;
+  DATA.evalSettings.weekTypes[(evGroup||'')+'|'+evWeek]=v;
   evQueueSave('week_types');
   toast('تم تحديد نوع التقييم');
 }
@@ -11341,7 +11500,7 @@ async function evSendReportToCeo(){
   const week=evReportWeek;
 
   const title=
-    `التقرير الأسبوعي — الأسبوع ${week} — ${evCourseName()}`;
+    `التقرير الأسبوعي — ${evReportGroup||evCourseName()} — الأسبوع ${week}`;
 
   const existing=
     DATA.ceoReports.find(r=>r.kind==='eval' && r.week===week);
@@ -13197,8 +13356,106 @@ function renderTeacherHub(){
     +renderTeacherReports();
 }
 
+function renderAdminDrive(){
+
+  const st=DATA.evalSettings.driveSyncStatus||{};
+
+  const rep=DATA.evalSettings.storageReport||{};
+
+  const fmtBytes=n=>{
+
+    n=Number(n)||0;
+
+    if(n>=1073741824) return (n/1073741824).toFixed(2)+' ج.ب';
+
+    if(n>=1048576) return (n/1048576).toFixed(1)+' م.ب';
+
+    return Math.round(n/1024)+' ك.ب';
+  };
+
+  return panel('درايف الأكاديمية', `
+
+    <div class="toolbar">
+
+      <button
+        class="btn primary small"
+        onclick="evDriveSyncNow(this)">
+        ${icon('upload')} نقل إلى Drive الآن
+      </button>
+
+      <a
+        class="btn ghost small"
+        href="https://drive.google.com/drive/my-drive"
+        target="_blank"
+        rel="noopener">
+        ${icon('file')} فتح Drive
+      </a>
+
+    </div>
+
+    ${
+      st.at
+      ? `
+        <div class="notice">
+          آخر نقل: ${esc(String(st.at).replace('T',' ').slice(0,16))}
+          — ${st.ok
+              ? `تم نقل ${st.copied||0} ملف${st.failed?` (تعذر ${st.failed})`:''}`
+              : `تعذّر النقل: ${esc(st.error||'')}`}
+        </div>
+      `
+      : `
+        <div class="notice">
+          زر "نقل إلى Drive الآن" ينقل كل الملفات المرفوعة غير المنقولة
+          خلال دقائق، وتظهر النتيجة هنا.
+        </div>
+      `
+    }
+
+    ${
+      rep.at
+      ? `
+        <div class="notice">
+          مساحة التخزين: ${fmtBytes(rep.usedBytes)} من ${fmtBytes(rep.limitBytes)}
+          ${rep.large?.length
+            ? `<br>أكبر الملفات: ${rep.large.map(f=>
+                esc(f.name||'')+' ('+fmtBytes(f.size)+')'
+              ).join('، ')}`
+            : ''}
+        </div>
+      `
+      : ''
+    }
+  `);
+}
+
+async function evDriveSyncNow(btn){
+
+  if(btn) btn.disabled=true;
+
+  try{
+
+    DATA.evalSettings.driveSyncRequest={
+      at:new Date().toISOString(),
+      by:'الإدارة'
+    };
+
+    await evSaveSetting('drive_sync_request');
+
+    toast('تم الطلب — يُنقل خلال دقائق وتظهر النتيجة هنا');
+
+  }catch(x){
+
+    toast(friendlyError(x),true);
+
+  }finally{
+
+    if(btn) btn.disabled=false;
+  }
+}
+
 function renderAdminReportsHub(){
-  return renderAdminReports()
+  return renderAdminDrive()
+    +renderAdminReports()
     +`<div class="up-list-title" style="margin:18px 0 4px;">📎 ملفات المعلمين المرفوعة</div>`
     +renderAdminUploads();
 }
