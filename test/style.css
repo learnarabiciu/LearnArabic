@@ -817,6 +817,22 @@ td.assignee-cell{vertical-align:middle;}
 
   .login-shell{padding:16px;align-items:flex-start;min-height:calc(100vh - 62px);}
   .login-box{padding:22px 18px;border-radius:18px;}
+
+  /* لوحة التقويم المستمر مضغوطة على الجوال */
+  .winners{gap:10px;margin-bottom:14px;}
+  .winner-card{padding:14px 12px;border-radius:14px;}
+  .winner-card::before{width:90px;height:90px;}
+  .winner-card .medal{font-size:1.2rem;margin-bottom:2px;}
+  .winner-card .label{font-size:.68rem;}
+  .winner-card .name{font-size:.92rem;margin:2px 0;}
+  .winner-card .pts{font-size:.7rem;padding:3px 9px;margin-top:5px;}
+  .rank-table{min-width:0;}
+  .rank-table th{padding:7px 6px;font-size:.68rem;}
+  .rank-table td{padding:7px 6px;font-size:.76rem;}
+  .rank-table .assignee-tag{font-size:10px;padding:2px 8px;min-height:0;line-height:1.4;}
+  .rank-table .progress-row{gap:6px;}
+  .rank-table .progress-track{height:9px;}
+  .rank-table .progress-pct{width:auto;font-size:.68rem;}
 }
 
 @media (max-width:380px){
