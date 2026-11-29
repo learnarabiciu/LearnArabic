@@ -10689,6 +10689,33 @@ function renderEmployee(){
   if(!m) return;
 
   m.innerHTML=renderStaffRoute(false);
+  renderEmployeeBar();
+}
+
+function employeeGo(view){
+  staffNav.employee.view=view;
+  renderEmployee();
+  window.scrollTo(0,0);
+}
+
+function renderEmployeeBar(){
+  const screen=$('screen-employee');
+  if(!screen) return;
+  screen.querySelector('.mobile-bar')?.remove();
+  const cur=staffNav.employee.view;
+  const items=[
+    {view:'home',    label:'الرئيسية',     ic:'home'},
+    {view:'general', label:'المهام العامة', ic:'clipboard'}
+  ];
+  const bar=document.createElement('nav');
+  bar.className='mobile-bar';
+  bar.innerHTML=items.map(s=>`
+    <button type="button" class="mb-item${cur===s.view?' active':''}"
+      onclick="employeeGo('${s.view}')">
+      ${icon(s.ic,20)}
+      <span>${esc(s.label)}</span>
+    </button>`).join('');
+  screen.appendChild(bar);
 }
 
 /* =========================================================
@@ -13359,15 +13386,27 @@ function renderTeacherHome(){
   const cats=new Set(mine.map(u=>u.category));
   const pct=Math.round(cats.size/UPLOAD_CATEGORIES.length*100);
   const name=(getTeacher(tid)||{}).name||'';
+  const todayRec=attTodayRec();
+  const todayStatus=todayRec?attStatus(todayRec):null;
   return `
     <div class="mp-head">
       <div class="mp-head-top">
         <span class="mp-name">${esc(name)}</span>
-        <button type="button" class="mp-bell" onclick="mobileGo('teacher','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
+        <span style="display:flex;gap:8px;">
+          <button type="button" class="mp-bell" onclick="mobileGo('teacher','announce')" aria-label="الإعلانات">${icon('bell',18)}</button>
+          <button type="button" class="mp-bell" onclick="mobileGo('teacher','settings')" aria-label="الإعدادات">${icon('gear',18)}</button>
+        </span>
       </div>
       <h2>أهلًا ${esc(name.split(' ')[0]||name)}</h2>
       <div class="mp-sub">أعمالك هذا الأسبوع: ${mine.length} ${mine.length===1?'ملف':'ملفات'}</div>
     </div>
+    <button type="button" class="mp-evalcard" onclick="mobileGo('teacher','attend')">
+      <span class="mp-ec-text">
+        <b>تحضيري اليوم</b>
+        <span>اضغط لتسجيل البصمة</span>
+      </span>
+      <span class="mp-status-pill">${todayStatus||'لم تسجّل'}</span>
+    </button>
     <button type="button" class="mp-evalcard" onclick="mobileGo('teacher','uploads')">
       <span class="mp-ec-text">
         <b>تغطية الأسبوع ${week}</b>
@@ -13375,14 +13414,7 @@ function renderTeacherHome(){
       </span>
       <span class="home-ring" style="--p:${pct}"><b>${pct}%</b></span>
     </button>
-    ${pushPromptHtml()}
-    <div class="home-grid">
-      ${MOCK_TEACHER_TILES.map(s=>`
-        <button type="button" class="home-tile" onclick="mobileGo('teacher','${s.tab}')">
-          ${icon(s.ic,22)}
-          <span>${esc(s.label)}</span>
-        </button>`).join('')}
-    </div>`;
+    ${pushPromptHtml()}`;
 }
 
 function renderMobileBar(role){
@@ -13480,8 +13512,10 @@ function renderTeacher(){
 
 function renderTeacherHub(){
   return renderTeacherUploads()
-    +`<div class="up-list-title" style="margin:16px 0 4px;">📝 التقرير الأسبوعي</div>`
-    +renderTeacherReports();
+    +`<details class="mp-report">
+      <summary>${icon('file',16)} التقرير الأسبوعي</summary>`
+    +renderTeacherReports()
+    +`</details>`;
 }
 
 function renderAdminDrive(){

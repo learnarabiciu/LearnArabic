@@ -750,9 +750,12 @@ td.assignee-cell{vertical-align:middle;}
   .toolbar .btn{flex:1 1 auto;}
   .toolbar label{font-size:13px;}
 
-  .stats-grid{grid-template-columns:1fr 1fr;gap:10px;}
-  .stat-card{padding:14px 10px;}
-  .stat-card strong{font-size:22px;}
+  .stats-grid{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;}
+  .stat-card{padding:12px 8px;border-radius:14px;}
+  .stat-card strong{font-size:20px;}
+  .stat-card span{font-size:11px;}
+  .group-tile{padding:14px;gap:6px;border-radius:14px;}
+  .group-name{font-size:15px;}
   .group-grid{grid-template-columns:1fr;gap:10px;}
   .group-tile.add{min-height:70px;}
   .progress-row{flex-wrap:wrap;gap:4px 10px;}
@@ -1179,8 +1182,9 @@ td.assignee-cell{vertical-align:middle;}
   .mb-item .ic{padding:7px;border-radius:50%;}
   .mb-item.active .ic{background:var(--orange);color:#3d1b52;}
   .main-panel .section-head{display:none;}
-  .mp-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
-  .mp-chip{background:#f3eef6;border:none;color:#5b4a6b;font-family:inherit;font-size:12.5px;font-weight:700;padding:8px 16px;border-radius:999px;cursor:pointer;}
+  .mp-chips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-bottom:14px;padding-bottom:2px;}
+  .mp-chips::-webkit-scrollbar{display:none;}
+  .mp-chip{background:#f3eef6;border:none;color:#5b4a6b;font-family:inherit;font-size:12.5px;font-weight:700;padding:8px 16px;border-radius:999px;cursor:pointer;flex:none;min-height:44px;}
   .mp-chip.active{background:var(--purple);color:#fff;}
   .mp-upbtns{display:flex;gap:10px;margin-bottom:16px;}
   .mp-upbtn{flex:1;background:#fff;border:2px solid #f2c14e;border-radius:16px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;font-family:inherit;font-size:12.5px;font-weight:800;color:var(--purple);cursor:pointer;}
@@ -1196,6 +1200,12 @@ td.assignee-cell{vertical-align:middle;}
   .mp-day.today{outline:2px solid var(--purple);outline-offset:2px;}
   .card-inner{border-radius:18px;}
   .up-fic{display:inline-flex;color:var(--purple-light);margin-inline-end:6px;vertical-align:middle;}
+  .mp-report{margin-top:16px;border:1px solid var(--line);border-radius:18px;background:#fff;overflow:hidden;}
+  .mp-report>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:16px;font-weight:800;font-size:14px;color:var(--purple);cursor:pointer;min-height:52px;}
+  .mp-report>summary::-webkit-details-marker{display:none;}
+  .mp-report>summary::after{content:"";margin-inline-start:auto;border:solid var(--muted);border-width:0 2px 2px 0;padding:3px;transform:rotate(45deg);}
+  .mp-report[open]>summary::after{transform:rotate(-135deg);}
+  .mb-item{min-height:44px;}
 }
 /* ===== v13: Apple-style light theme — white bg, light-gray cards, soft shadows, big bottom icons ===== */
 #screen-role{background:#fff !important;}
