@@ -9066,6 +9066,7 @@ function openStaffView(view,group=null){
   staffDraftDue='';
 
   rerenderStaffViews();
+  if(!currentAdmin) history.pushState({__tapp:1,role:'employee',view,group},'');
 
   window.scrollTo?.(0,0);
 }
@@ -13184,6 +13185,7 @@ window.addEventListener('popstate',e=>{
     renderTeacher();
   }else if(es&&es.classList.contains('active')){
     staffNav.employee.view=(s&&s.__tapp&&s.view)||'home';
+    staffNav.employee.group=(s&&s.__tapp&&s.group)||null;
     renderEmployee();
   }
 });
