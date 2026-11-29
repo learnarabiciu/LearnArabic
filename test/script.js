@@ -2947,6 +2947,47 @@ function renderAdminTeacherEval(){
   );
 }
 
+function evRateNow(tid){
+
+  const room=
+    DATA.rooms.find(r=>r.teacherId===tid);
+
+  evGroup=room?.groupName||'';
+
+  const cfg=attCourseCfg(tid);
+
+  const start=room?.startDate||cfg.startDate||'';
+
+  let w=1;
+
+  if(start){
+
+    w=
+      Math.floor(
+        (Date.now()-new Date(start+'T12:00:00'))/(7*24*3600*1000)
+      )+1;
+
+    if(w<1) w=1;
+
+    const weeks=
+      evGroup?evGroupWeeks(evGroup):evCourseWeeks();
+
+    if(weeks>0 && w>weeks) w=weeks;
+  }
+
+  evWeek=w;
+  evTab='score';
+  adminTab='teacherEval';
+
+  renderAdmin();
+
+  setTimeout(()=>{
+    document
+      .querySelector(`[data-t="${tid}"]`)
+      ?.scrollIntoView({block:'center',behavior:'smooth'});
+  },50);
+}
+
 function evGoTab(k){
 
   evTab=k;
