@@ -573,6 +573,8 @@ function mapRoom(r){
     course:r.course||'',
     teacherId:r.teacher_id||null,
     groupName:r.group_name||'',
+    startDate:r.start_date||null,
+    endDate:r.end_date||null,
     durationDays:
       r.duration_days ||
       (r.duration_weeks?r.duration_weeks*7:null),
