@@ -36,23 +36,38 @@ function b64ToUint8(b){
   for(let i=0;i<r.length;i++) a[i]=r.charCodeAt(i);
   return a;
 }
+function errText(e){
+  if(!e) return 'خطأ غير معروف';
+  var m = e.message || e.details || e.error_description || '';
+  if(!m){ try{ m = JSON.stringify(e); }catch(_){ m = String(e); } }
+  if(e.name && e.name!=='Error' && m.indexOf(e.name)!==0) m = e.name + ': ' + m;
+  return m;
+}
 async function pushEnable(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+    toast('هذا المتصفح لا يدعم الإشعارات. على آيفون: أضف التطبيق إلى الشاشة الرئيسية وافتحه من أيقونته (يتطلب iOS 16.4 أو أحدث)',true); return;
+  }
+  var perm;
+  try{ perm = await Notification.requestPermission(); }
+  catch(e){ toast('تعذر طلب إذن الإشعارات: '+errText(e),true); return; }
+  if(perm!=='granted'){
+    toast('إذن الإشعارات مرفوض. فعّله من: إعدادات الجهاز ← الإشعارات ← التطبيق',true); return;
+  }
+  var reg;
+  try{ reg = await navigator.serviceWorker.ready; }
+  catch(e){ toast('خدمة الإشعارات غير جاهزة، أعد فتح التطبيق وحاول مجددًا: '+errText(e),true); return; }
+  var sub;
+  try{ sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToUint8(VAPID_PUBLIC_KEY)}); }
+  catch(e){ toast('فشل الاشتراك لدى نظام التشغيل: '+errText(e),true); return; }
   try{
-    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
-      toast('هذا المتصفح لا يدعم الإشعارات',true); return;
-    }
-    const perm=await Notification.requestPermission();
-    if(perm!=='granted'){ toast('الإشعارات غير مفعّلة من إعدادات المتصفح',true); return; }
-    const reg=await navigator.serviceWorker.ready;
-    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToUint8(VAPID_PUBLIC_KEY)});
-    const role=currentTeacherId?'teacher':'admin';
-    const refId=currentTeacherId||currentEmployeeId||'admin';
+    var role = currentTeacherId ? 'teacher' : 'admin';
+    var refId = currentTeacherId || currentEmployeeId || 'admin';
     await sb(db().from('push_subscriptions').upsert(
-      {endpoint:sub.endpoint,role,ref_id:refId,keys:sub.toJSON().keys},
+      {endpoint:sub.endpoint, role:role, ref_id:String(refId), keys:sub.toJSON().keys},
       {onConflict:'endpoint'}
     ));
-    toast('تم تفعيل الإشعارات على هذا الجهاز');
-  }catch(e){ console.error(e); toast('تعذر تفعيل الإشعارات',true); }
+  }catch(e){ toast('تم الاشتراك لكن فشل حفظه في النظام: '+errText(e),true); return; }
+  toast('تم تفعيل الإشعارات على هذا الجهاز');
 }
 function pushNotify(payload){
   try{
