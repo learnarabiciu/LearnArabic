@@ -1,5 +1,5 @@
 /* Service worker بسيط: يجلب أحدث نسخة من الإنترنت دائمًا، ويستخدم النسخة المحفوظة فقط عند انقطاع الاتصال */
-const CACHE = 'taallum-arabic-v1';
+const CACHE = 'taallum-arabic-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'script.js', 'manifest.json',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png'];
 
@@ -32,4 +32,20 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(req).then(r => r || caches.match('index.html')))
   );
+});
+
+/* Web Push */
+self.addEventListener('push',e=>{
+  let d={};
+  try{ d=e.data.json(); }catch(_){}
+  e.waitUntil(self.registration.showNotification(d.title||'منصة تعلم العربية',{
+    body:d.body||'',
+    icon:'assets/icons/icon-192.png',
+    dir:'rtl',
+    lang:'ar'
+  }));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(clients.openWindow('/LearnArabic/'));
 });
