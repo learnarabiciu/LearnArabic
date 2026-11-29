@@ -62,7 +62,7 @@ let selectedTeacherRoomId = null;
 let selectedTeacherWeek = 1;
 let adminTeacherEvalWeek = 1;
 let adminTab = 'rooms';
-let teacherTab = 'reports';
+let teacherTab = 'home';
 
 function emptyData(){
   return {
@@ -1196,6 +1196,13 @@ function renderAdminNav(){
     ),
 
     navButton(
+      'uploads',
+      'رفعات المعلمين',
+      adminTab==='uploads',
+      "adminTab='uploads';renderAdmin()"
+    ),
+
+    navButton(
       'announce',
       'الإعلانات',
       adminTab==='announce',
@@ -1251,16 +1258,9 @@ function renderTeacherNav(){
     ),
 
     navButton(
-      'reports',
-      'التقارير الأسبوعية',
-      teacherTab==='reports',
-      "teacherTab='reports';renderTeacher()"
-    ),
-
-    navButton(
       'uploads',
-      'رفع أعمالي',
-      teacherTab==='uploads',
+      'تقاريري وأعمالي',
+      teacherTab==='uploads'||teacherTab==='reports',
       "teacherTab='uploads';renderTeacher()"
     ),
 
@@ -8072,7 +8072,7 @@ function selectTeacherRoom(id){
 
   selectedTeacherWeek=1;
 
-  teacherTab='reports';
+  teacherTab='uploads';
 
   renderTeacher();
 }
@@ -8253,7 +8253,7 @@ async function boot(){
               selectedTeacherRoomId=
                 teacherRooms()[0]?.id||null;
 
-              teacherTab='reports';
+              teacherTab='home';
 
               showScreen('screen-teacher');
 
@@ -8477,7 +8477,7 @@ async function boot(){
       selectedTeacherRoomId=
         teacherRooms()[0]?.id||null;
 
-      teacherTab='reports';
+      teacherTab='home';
 
       showScreen(
         'screen-teacher'
@@ -12860,14 +12860,14 @@ const MOCK_ADMIN_TILES=[
     badge:()=>evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id)&&evDraftTotal(t.id,evWeek)<=0).length||0},
   {tab:'students',   label:'الطلاب', ic:'cap'},
   {tab:'reports',    label:'التقارير', ic:'file'},
+  {tab:'uploads',    label:'رفعات المعلمين', ic:'upload'},
   {tab:'announce',   label:'الإعلانات', ic:'speaker'},
   {tab:'staff',      label:'المهام', ic:'checkSq'},
   {tab:'export',     label:'التصدير', ic:'download'},
   {tab:'settings',   label:'الإعدادات', ic:'gear'}
 ];
 const MOCK_TEACHER_TILES=[
-  {tab:'reports', label:'التقارير', ic:'file'},
-  {tab:'uploads', label:'رفع أعمالي', ic:'upload'},
+  {tab:'uploads', label:'تقاريري وأعمالي', ic:'upload'},
   {tab:'evals',   label:'تقييماتي', ic:'star'},
   {tab:'attend',  label:'تحضيري', ic:'hand'},
   {tab:'announce',label:'الإعلانات', ic:'bell'},
@@ -12881,13 +12881,13 @@ const MOCK_BAR_ADMIN=[
 ];
 const MOCK_BAR_TEACHER=[
   {tab:'home',    label:'الرئيسية', ic:'home'},
-  {tab:'uploads', label:'رفع',      ic:'upload'},
+  {tab:'uploads', label:'تقاريري',  ic:'upload'},
   {tab:'evals',   label:'تقييماتي', ic:'star'},
   {tab:'attend',  label:'تحضيري',   ic:'hand'},
   {tab:'announce',label:'الإعلانات',ic:'bell'}
 ];
-const MOCK_TITLES_ADMIN={rooms:'القاعات والدورات',teachers:'المعلمون والمعلمات',teacherEval:'تقييم المعلمين',students:'الطلاب',staff:'الموظفون والمهام',reports:'التقارير الأسبوعية',announce:'الإعلانات',export:'التصدير',settings:'الإعدادات'};
-const MOCK_TITLES_TEACHER={reports:'التقارير الأسبوعية',uploads:'رفع أعمالي',evals:'تقييماتي',attend:'تحضيري',announce:'الإعلانات',settings:'الإعدادات'};
+const MOCK_TITLES_ADMIN={rooms:'القاعات والدورات',teachers:'المعلمون والمعلمات',teacherEval:'تقييم المعلمين',students:'الطلاب',staff:'الموظفون والمهام',reports:'التقارير الأسبوعية',uploads:'رفعات المعلمين',announce:'الإعلانات',export:'التصدير',settings:'الإعدادات'};
+const MOCK_TITLES_TEACHER={reports:'تقاريري وأعمالي',uploads:'تقاريري وأعمالي',evals:'تقييماتي',attend:'تحضيري',announce:'الإعلانات',settings:'الإعدادات'};
 
 function mockSubHead(role){
   const t=role==='admin'?MOCK_TITLES_ADMIN[adminTab]:MOCK_TITLES_TEACHER[teacherTab];
@@ -13035,6 +13035,7 @@ function renderAdmin(){
     teacherEval:renderAdminTeacherEval,
     students:renderAdminStudents,
     reports:renderAdminReports,
+    uploads:renderAdminUploads,
     announce:renderAdminAnnouncements,
     staff:renderAdminStaff,
     export:renderAdminExport,
@@ -13051,8 +13052,8 @@ function renderTeacher(){
   if(!m) return;
   const views={
     home:renderTeacherHome,
-    reports:renderTeacherReports,
-    uploads:renderTeacherUploads,
+    reports:renderTeacherHub,
+    uploads:renderTeacherHub,
     evals:renderTeacherEvals,
     attend:renderTeacherAttendance,
     announce:renderTeacherAnnouncements,
@@ -13060,6 +13061,27 @@ function renderTeacher(){
   };
   m.innerHTML=(teacherTab==='home'?'':mockSubHead('teacher'))+views[teacherTab]();
   renderMobileBar('teacher');
+}
+
+function renderTeacherHub(){
+  return renderTeacherUploads()
+    +`<div class="up-list-title" style="margin:16px 0 4px;">📝 التقرير الأسبوعي</div>`
+    +renderTeacherReports();
+}
+
+function renderAdminUploads(){
+  const list=(DATA.teacherUploads||[]).slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  const byT={};
+  list.forEach(u=>{(byT[u.teacherId]=byT[u.teacherId]||[]).push(u);});
+  const tids=Object.keys(byT).sort((a,b)=>(getTeacher(a)?.name||'').localeCompare(getTeacher(b)?.name||'','ar'));
+  return panel('رفعات المعلمين', tids.length? tids.map(tid=>{
+    const t=getTeacher(tid);
+    const files=byT[tid];
+    return `<div class="card-inner" style="margin-bottom:12px;">
+      <h3>${esc(t?.name||'معلم')} <span class="hint">${files.length} ${files.length===1?'ملف':'ملفات'}</span></h3>
+      <div class="up-list">${files.map(u=>upItemHtml(u,true)).join('')}</div>
+    </div>`;
+  }).join(''):'<div class="notice">لا توجد ملفات مرفوعة بعد.</div>');
 }
 
 function upPickCat(k){
