@@ -1185,3 +1185,6 @@ body:has(#screen-role.active) .app-header{display:none;}
   .main-panel > form > label{color:#e9dff2;}
   .main-panel > .report-list > .notice{color:#5b4a6b;}
 }
+@media (max-width:820px){
+  .main-panel > .report-list > .empty{color:#cbbfe0;}
+}
