@@ -62,10 +62,13 @@ async function pushEnable(){
   try{
     var role = currentTeacherId ? 'teacher' : 'admin';
     var refId = currentTeacherId || currentEmployeeId || 'admin';
-    await sb(db().from('push_subscriptions').upsert(
-      {endpoint:sub.endpoint, role:role, ref_id:String(refId), keys:sub.toJSON().keys},
-      {onConflict:'endpoint'}
-    ));
+    var resp = await fetch(SUPABASE_URL+'/functions/v1/notify', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},
+      body: JSON.stringify({event:'subscribe', endpoint:sub.endpoint, role:role, ref_id:String(refId), keys:sub.toJSON().keys})
+    });
+    var out = await resp.json().catch(function(){ return {}; });
+    if(!resp.ok || out.error) throw new Error(out.error || ('HTTP '+resp.status));
   }catch(e){ toast('تم الاشتراك لكن فشل حفظه في النظام: '+errText(e),true); return; }
   toast('تم تفعيل الإشعارات على هذا الجهاز');
 }
