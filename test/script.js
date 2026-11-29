@@ -12500,6 +12500,17 @@ function upCatLabel(key){
   return UPLOAD_CATEGORIES.find(c=>c.key===key)?.label||key;
 }
 
+function upCurrentCourse(tid){
+  const rs=DATA.rooms.filter(r=>r.teacherId===tid);
+  const groupNames=rs.map(r=>r.groupName).filter(Boolean);
+  const groups=DATA.groups
+    .filter(g=>g.startDate && groupNames.includes(g.name))
+    .sort((a,b)=>String(b.startDate).localeCompare(String(a.startDate)));
+  const g=groups[0];
+  const room=g? rs.find(r=>r.groupName===g.name) : rs[0];
+  return (room&&room.course)||'';
+}
+
 function upCurrentWeek(tid){
   const groupNames=
     DATA.rooms.filter(r=>r.teacherId===tid)
@@ -12617,7 +12628,8 @@ async function upHandleFiles(input){
           file_path:path,
           mime_type:f.type||null,
           size_bytes:f.size||null,
-          week
+          week,
+          course:upCurrentCourse(tid)||null
         }).select().single()
       );
       DATA.teacherUploads.unshift(mapTeacherUpload(row));
