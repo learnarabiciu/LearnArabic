@@ -2891,6 +2891,49 @@ function renderAdminTeacherEval(){
 
     </div>
 
+    ${(()=>{
+      const v=new URLSearchParams(location.search).get('tabs');
+      if(!v) return '';
+      const T=[
+        ['score','التقييم الأسبوعي','star'],
+        ['attend','الحضور والبصمة','hand'],
+        ['board','التقويم المستمر للمعلمين','chart'],
+        ['report','التقرير الأسبوعي','file'],
+        ['cert','الشهادات','medal'],
+        ['deduct','الخصومات','x']
+      ];
+      const hide='<style>@media(max-width:700px){.subtabs{display:none!important;}}</style>';
+      if(v==='grid') return hide+`
+        <div class="evtab-grid">
+          ${T.map(([k,l,ic])=>`
+            <button class="evtab-g ${evTab===k?'active':''}" onclick="evGoTab('${k}')">
+              ${icon(ic,22)}<span>${l}</span>
+            </button>`).join('')}
+        </div>`;
+      if(v==='list') return hide+`
+        <div class="evtab-list">
+          ${T.map(([k,l,ic])=>`
+            <button class="evtab-li ${evTab===k?'active':''}" onclick="evGoTab('${k}')">
+              ${icon(ic,18)}<span>${l}</span><i class="evtab-ch">${icon('back',14)}</i>
+            </button>`).join('')}
+        </div>`;
+      if(v==='sheet') return hide+`
+        <div class="evtab-sheet">
+          <button class="evtab-bar" onclick="document.getElementById('evSheet').classList.add('open')">
+            ${icon('dots',18)} أقسام التقييم
+          </button>
+          <div class="evtab-backdrop" id="evSheet" onclick="if(event.target===this)this.classList.remove('open')">
+            <div class="evtab-pop">
+              ${T.map(([k,l,ic])=>`
+                <button class="evtab-li ${evTab===k?'active':''}" onclick="document.getElementById('evSheet').classList.remove('open');evGoTab('${k}')">
+                  ${icon(ic,18)}<span>${l}</span><i class="evtab-ch">${icon('back',14)}</i>
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      return '';
+    })()}
+
     ${
       DATA.teachers.length
       ? (bodies[evTab]||renderEvScore)()
@@ -3809,6 +3852,8 @@ function renderEvBoard(){
 
   return `
 
+    <div class="ev-board">
+
     <div class="notice">
       التقويم المستمر يجمع تلقائيًا رصيد كل معلم ومعلمة من تقييماتهم
       الأسبوعية في كل الدورات، ويتراكم طوال البرنامج — دون أي إدخال يدوي.
@@ -3819,7 +3864,38 @@ function renderEvBoard(){
       ${evWinnerCard('أفضل معلّمة في البرنامج',bestF)}
     </div>
 
-    <div class="table-scroll">
+    <div class="evm-list">
+
+      ${rows.map((x,i)=>`
+
+        <div class="evm-row" onclick="this.classList.toggle('open')">
+
+          <div class="evm-main">
+            <span class="evm-rank">${i+1}</span>
+            <span class="evm-dot ${x.t.gender||''}"></span>
+            <span class="evm-name">${esc(x.t.name)}</span>
+            <span class="evm-pts">${x.total}</span>
+          </div>
+
+          <div class="evm-bar"><i style="width:${x.avg}%"></i></div>
+
+          ${
+            Object.keys(x.byCourse).length
+            ? `<div class="evm-courses">
+                ${Object.entries(x.byCourse).map(([g,v])=>`
+                  <span>${esc(g||'بدون دورة')} · ${v}</span>
+                `).join('')}
+              </div>`
+            : ''
+          }
+
+        </div>
+
+      `).join('')}
+
+    </div>
+
+    <div class="table-scroll ev-board-table">
 
       <table class="rank-table">
 
@@ -3874,6 +3950,8 @@ function renderEvBoard(){
         </tbody>
 
       </table>
+
+    </div>
 
     </div>
 

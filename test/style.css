@@ -354,6 +354,8 @@ td.assignee-cell{vertical-align:middle;}
 }
 
 /* ---------- لوحة المتصدرين ---------- */
+/* ======== لوحة التقويم على الجوال ======== */
+.evm-list{display:none;}
 .winners{
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -818,21 +820,47 @@ td.assignee-cell{vertical-align:middle;}
   .login-shell{padding:16px;align-items:flex-start;min-height:calc(100vh - 62px);}
   .login-box{padding:22px 18px;border-radius:18px;}
 
-  /* لوحة التقويم المستمر مضغوطة على الجوال */
-  .winners{gap:10px;margin-bottom:14px;}
-  .winner-card{padding:14px 12px;border-radius:14px;}
-  .winner-card::before{width:90px;height:90px;}
-  .winner-card .medal{font-size:1.2rem;margin-bottom:2px;}
-  .winner-card .label{font-size:.68rem;}
-  .winner-card .name{font-size:.92rem;margin:2px 0;}
-  .winner-card .pts{font-size:.7rem;padding:3px 9px;margin-top:5px;}
-  .rank-table{min-width:0;}
-  .rank-table th{padding:7px 6px;font-size:.68rem;}
-  .rank-table td{padding:7px 6px;font-size:.76rem;}
-  .rank-table .assignee-tag{font-size:10px;padding:2px 8px;min-height:0;line-height:1.4;}
-  .rank-table .progress-row{gap:6px;}
-  .rank-table .progress-track{height:9px;}
-  .rank-table .progress-pct{width:auto;font-size:.68rem;}
+  /* لوحة التقويم المستمر: تصميم جوال مدمج */
+  .ev-board .notice{font-size:.72rem;padding:8px 12px;line-height:1.7;margin-bottom:12px;}
+  .ev-board .winners{gap:8px;margin-bottom:12px;}
+  .ev-board .winner-card{padding:10px 12px;border-radius:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .ev-board .winner-card::before{display:none;}
+  .ev-board .winner-card .medal{font-size:1rem;margin:0;display:flex;}
+  .ev-board .winner-card .label{font-size:.6rem;flex-basis:100%;opacity:.75;}
+  .ev-board .winner-card .name{font-size:.82rem;margin:0;flex:1;}
+  .ev-board .winner-card .pts{font-size:.62rem;padding:2px 8px;margin:0;}
+  .ev-board .winner-card.empty .name{font-size:.7rem;font-weight:400;}
+  .ev-board .ev-board-table{display:none;}
+  .evm-list{display:flex;flex-direction:column;gap:8px;}
+  .evm-row{background:#fcfaff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+  .evm-main{display:flex;align-items:center;gap:8px;}
+  .evm-rank{font-size:.72rem;font-weight:800;color:var(--muted);width:16px;text-align:center;flex:none;}
+  .evm-dot{width:8px;height:8px;border-radius:50%;background:#cbb8dd;flex:none;}
+  .evm-dot.m{background:var(--purple);}
+  .evm-dot.f{background:var(--gold);}
+  .evm-name{flex:1;font-size:.82rem;font-weight:700;color:var(--purple-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .evm-pts{font-size:.8rem;font-weight:800;color:var(--purple);flex:none;}
+  .evm-bar{margin-top:7px;height:5px;border-radius:99px;background:#f1e9f5;overflow:hidden;}
+  .evm-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--purple),var(--gold));}
+  .evm-courses{display:none;margin-top:8px;flex-wrap:wrap;gap:5px;}
+  .evm-row.open .evm-courses{display:flex;}
+  .evm-courses span{font-size:.62rem;background:#f4eef7;color:var(--purple);border-radius:99px;padding:2px 8px;font-weight:700;}
+
+  /* أنماط بديلة لأزرار أقسام التقييم (معاينة على الجوال) */
+  .evtab-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;}
+  .evtab-g{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 6px;border:1px solid var(--line);border-radius:14px;background:#fcfaff;color:var(--purple-deep);font-family:inherit;font-size:.68rem;font-weight:700;min-height:64px;}
+  .evtab-g.active{background:linear-gradient(150deg,var(--purple),var(--purple-deep));color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(71,34,92,.22);}
+  .evtab-list{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+  .evtab-li{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fcfaff;color:var(--purple-deep);font-family:inherit;font-size:.8rem;font-weight:700;text-align:right;}
+  .evtab-li .evtab-ch{margin-inline-start:auto;opacity:.5;display:flex;}
+  .evtab-li.active{background:linear-gradient(150deg,var(--purple),var(--purple-deep));color:#fff;border-color:transparent;}
+  .evtab-li.active .evtab-ch{opacity:.9;}
+  .evtab-sheet{display:block;}
+  .evtab-bar{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:none;border-radius:12px;background:linear-gradient(150deg,var(--purple),var(--purple-deep));color:#fff;font-family:inherit;font-size:.82rem;font-weight:800;margin-bottom:14px;}
+  .evtab-backdrop{position:fixed;inset:0;background:rgba(30,10,45,.45);display:none;align-items:flex-end;z-index:80;}
+  .evtab-backdrop.open{display:flex;}
+  .evtab-pop{width:100%;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;}
+  .evtab-pop .evtab-li{border:none;background:#f8f4fb;}
 }
 
 @media (max-width:380px){
