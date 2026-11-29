@@ -1153,38 +1153,9 @@ td.assignee-cell{vertical-align:middle;}
   .card-inner{border-radius:18px;}
   .up-fic{display:inline-flex;color:var(--purple-light);margin-inline-end:6px;vertical-align:middle;}
 }
-/* شاشة الدخول بالبنفسجي الداكن */
-#screen-role{background:linear-gradient(165deg,#47225c 0%,#2b1140 60%,#1e0b30 100%) !important;}
-#screen-role .login-shell{background:transparent !important;}
-#screen-role .login-box{border:none !important;border-radius:24px !important;box-shadow:0 24px 60px rgba(20,5,35,.45) !important;}
-
-body:has(#screen-role.active) .app-header{display:none;}
-
-/* ===== v9: full deep-purple mobile background + larger bottom bar ===== */
+/* ===== v12: larger bottom bar icons (purple background reverted per user) ===== */
 @media (max-width:820px){
-  html,body{background:linear-gradient(165deg,#47225c 0%,#2b1140 60%,#1e0b30 100%) !important;}
-  body{min-height:100vh;}
-  .layout,.main-panel{background:transparent !important;}
-  .app-header{background:rgba(255,255,255,.08) !important; box-shadow:none !important; border-bottom:none !important;}
-  .app-header .brand-text b,.app-header .brand-text span{color:#fff !important;}
-  .app-header .user-chip{background:rgba(255,255,255,.14) !important; border-color:rgba(255,255,255,.22) !important;}
-  .app-header .user-chip-name{color:#fff !important;}
-  .app-header .btn.danger{background:rgba(255,255,255,.14) !important; color:#fff !important; border:1px solid rgba(255,255,255,.22) !important;}
   .mb-item{font-size:12px !important; gap:4px;}
   .mb-item .ic{width:26px;height:26px;padding:7px;}
   .mb-item .ic svg{width:24px;height:24px;}
-}
-@media (max-width:820px){
-  .main-panel > .up-list-title{color:#f3eaf8 !important;}
-}
-@media (max-width:820px){
-  .main-panel > h3, .main-panel > h4{color:#f3eaf8;}
-  .main-panel > hr{border-color:rgba(255,255,255,.25);}
-}
-@media (max-width:820px){
-  .main-panel > form > label{color:#e9dff2;}
-  .main-panel > .report-list > .notice{color:#5b4a6b;}
-}
-@media (max-width:820px){
-  .main-panel > .report-list > .empty{color:#cbbfe0;}
 }
