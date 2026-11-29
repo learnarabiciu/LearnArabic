@@ -1174,3 +1174,6 @@ body:has(#screen-role.active) .app-header{display:none;}
   .mb-item .ic{width:26px;height:26px;padding:7px;}
   .mb-item .ic svg{width:24px;height:24px;}
 }
+@media (max-width:820px){
+  .main-panel > .up-list-title{color:#f3eaf8 !important;}
+}
