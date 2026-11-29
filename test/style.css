@@ -1181,3 +1181,7 @@ body:has(#screen-role.active) .app-header{display:none;}
   .main-panel > h3, .main-panel > h4{color:#f3eaf8;}
   .main-panel > hr{border-color:rgba(255,255,255,.25);}
 }
+@media (max-width:820px){
+  .main-panel > form > label{color:#e9dff2;}
+  .main-panel > .report-list > .notice{color:#5b4a6b;}
+}
