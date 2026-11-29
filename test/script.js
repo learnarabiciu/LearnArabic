@@ -12476,7 +12476,8 @@ function mapTeacherUpload(r){
     mimeType:r.mime_type||'',
     sizeBytes:Number(r.size_bytes||0),
     week:Number(r.week||1),
-    createdAt:r.created_at||''
+    createdAt:r.created_at||'',
+    driveFileId:r.drive_file_id||''
   };
 }
 
@@ -12633,6 +12634,10 @@ async function upHandleFiles(input){
 async function upOpen(id){
   const u=DATA.teacherUploads.find(x=>x.id===id);
   if(!u) return;
+  if(u.driveFileId){
+    window.open('https://drive.google.com/file/d/'+u.driveFileId+'/view','_blank');
+    return;
+  }
   try{
     const r=await sb(
       db().storage.from(UPLOAD_BUCKET).createSignedUrl(u.filePath,3600)
@@ -12648,7 +12653,7 @@ async function upDelete(id){
   if(!u) return;
   if(!confirm(`حذف "${u.fileName}"؟`)) return;
   try{
-    await sb(db().storage.from(UPLOAD_BUCKET).remove([u.filePath]));
+    try{ await sb(db().storage.from(UPLOAD_BUCKET).remove([u.filePath])); }catch(e){}
     await sb(db().from('teacher_uploads').delete().eq('id',id));
     DATA.teacherUploads=DATA.teacherUploads.filter(x=>x.id!==id);
     toast('تم حذف الملف');
