@@ -549,7 +549,8 @@ function mapTeacher(r){
     lastSeenAnnounce:r.last_seen_announce||null,
     driveFolderId:r.drive_folder_id||'',
     driveFolderUrl:r.drive_folder_url||'',
-    email:r.email||''
+    email:r.email||'',
+    startTime:r.start_time||null
   };
 }
 
@@ -681,7 +682,7 @@ async function loadData(){
       .select(
         currentAdmin||currentProfile?.role==='admin'
           ?'*'
-          :'id,name,phone,user_id,gender,last_seen_announce,drive_folder_id,drive_folder_url,created_at'
+          :'id,name,phone,user_id,gender,last_seen_announce,drive_folder_id,drive_folder_url,start_time,created_at'
       )
       .order('created_at',{ascending:true})
     ),
@@ -2219,10 +2220,11 @@ function mapTeacherCourseEval(r){
 
 /* ---------- التحضير اليومي (بصمة الحضور) ---------- */
 
-function attCourseCfg(){
+function attCourseCfg(tid){
   const c=DATA.evalSettings.course||{};
+  const t=tid?getTeacher(tid):null;
   return {
-    startTime:c.startTime||'08:00',
+    startTime:(t&&t.startTime)||c.startTime||'08:00',
     graceMinutes:Number(c.graceMinutes??10),
     absentAfterMinutes:Number(c.absentAfterMinutes??30),
     startDate:c.startDate||''
@@ -2230,7 +2232,7 @@ function attCourseCfg(){
 }
 
 function attStatus(rec){
-  const cfg=attCourseCfg();
+  const cfg=attCourseCfg(rec.teacherId);
   const t=new Date(rec.ts);
   const [h,m]=cfg.startTime.split(':').map(Number);
   const grace=new Date(t);
@@ -2244,8 +2246,8 @@ function attBadge(st){
   return st==='حاضر'?'done':(st==='متأخر'?'doing':'overdue');
 }
 
-function attLimit(mins){
-  const cfg=attCourseCfg();
+function attLimit(mins,tid){
+  const cfg=attCourseCfg(tid);
   const [h,m]=cfg.startTime.split(':').map(Number);
   const d=new Date(2000,0,1,h,m+Number(mins||0));
   return d.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
@@ -2323,7 +2325,7 @@ function renderTeacherAttendance(){
     .filter(r=>r.teacherId===currentTeacherId)
     .sort((a,b)=>b.date.localeCompare(a.date))
     .slice(0,14);
-  const cfg=attCourseCfg();
+  const cfg=attCourseCfg(currentTeacherId);
 
   const fmtT=ts=>
     new Date(ts).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
@@ -2337,8 +2339,8 @@ function renderTeacherAttendance(){
     <div class="notice">
       بصمة الحضور اليومية: اضغط الزر عند وصولك. يُسجَّل وقت الحضور
       بدقة ويُقارن ببداية المحاضرة (${esc(cfg.startTime)}):
-      حاضر حتى ${attLimit(cfg.graceMinutes)}،
-      متأخر حتى ${attLimit(cfg.absentAfterMinutes)}، وبعدها يُحسب غائبًا.
+      حاضر حتى ${attLimit(cfg.graceMinutes,currentTeacherId)}،
+      متأخر حتى ${attLimit(cfg.absentAfterMinutes,currentTeacherId)}، وبعدها يُحسب غائبًا.
     </div>
 
     <div class="card-inner" style="text-align:center;padding:26px 16px;">
@@ -2414,6 +2416,10 @@ function renderEvAttendance(){
     return {onTime, late, absent, days:mine.length};
   };
 
+  const customStarts=(DATA.teachers||[]).filter(t=>t.startTime);
+  const customNote=customStarts.length
+    ?`<div class="hint" style="margin:6px 0 10px;">بداية دوام مختلفة: ${customStarts.map(t=>`${esc(t.name)} (${t.startTime})`).join('، ')}</div>`
+    :'';
   return panel(
     'الحضور والبصمة',
 
@@ -2425,6 +2431,7 @@ function renderEvAttendance(){
       وتُغذي معياري «الحضور المبكر والتأخر»
       و«الالتزام بمواعيد المحاضرات» في التقييم الأسبوعي.
     </div>
+    ${customNote}
 
     <div class="card-inner" style="margin-bottom:14px;">
       <h3>إعداد المحاضرة</h3>
@@ -13532,7 +13539,7 @@ function renderTeacherUploads(){
 
 function renderTeacherAttendance(){
   const rec=attTodayRec();
-  const cfg=attCourseCfg();
+  const cfg=attCourseCfg(currentTeacherId);
   const mine=(DATA.attendance||[])
     .filter(r=>r.teacherId===currentTeacherId)
     .sort((a,b)=>b.date.localeCompare(a.date))
@@ -13572,7 +13579,7 @@ function renderTeacherAttendance(){
         `
       }
       <div class="hint" style="margin-top:10px;">
-        حاضر حتى ${attLimit(cfg.graceMinutes)} · متأخر حتى ${attLimit(cfg.absentAfterMinutes)}
+        بداية الدوام ${cfg.startTime} · حاضر حتى ${attLimit(cfg.graceMinutes,currentTeacherId)} · متأخر حتى ${attLimit(cfg.absentAfterMinutes,currentTeacherId)}
       </div>
     </div>
     <div class="card-inner" style="margin-top:14px;">
