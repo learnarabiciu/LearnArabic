@@ -1190,16 +1190,9 @@ function renderAdminNav(){
 
     navButton(
       'reports',
-      'التقارير الأسبوعية',
+      'تقارير وملفات المعلمين',
       adminTab==='reports',
       "adminTab='reports';renderAdmin()"
-    ),
-
-    navButton(
-      'uploads',
-      'رفعات المعلمين',
-      adminTab==='uploads',
-      "adminTab='uploads';renderAdmin()"
     ),
 
     navButton(
@@ -12859,8 +12852,7 @@ const MOCK_ADMIN_TILES=[
   {tab:'teacherEval',label:'تقييم المعلمين', ic:'star',
     badge:()=>evTeachersSorted().filter(t=>!evShortCourseTeacher(t.id)&&evDraftTotal(t.id,evWeek)<=0).length||0},
   {tab:'students',   label:'الطلاب', ic:'cap'},
-  {tab:'reports',    label:'التقارير', ic:'file'},
-  {tab:'uploads',    label:'رفعات المعلمين', ic:'upload'},
+  {tab:'reports',    label:'تقارير وملفات المعلمين', ic:'file'},
   {tab:'announce',   label:'الإعلانات', ic:'speaker'},
   {tab:'staff',      label:'المهام', ic:'checkSq'},
   {tab:'export',     label:'التصدير', ic:'download'},
@@ -12886,7 +12878,7 @@ const MOCK_BAR_TEACHER=[
   {tab:'attend',  label:'تحضيري',   ic:'hand'},
   {tab:'announce',label:'الإعلانات',ic:'bell'}
 ];
-const MOCK_TITLES_ADMIN={rooms:'القاعات والدورات',teachers:'المعلمون والمعلمات',teacherEval:'تقييم المعلمين',students:'الطلاب',staff:'الموظفون والمهام',reports:'التقارير الأسبوعية',uploads:'رفعات المعلمين',announce:'الإعلانات',export:'التصدير',settings:'الإعدادات'};
+const MOCK_TITLES_ADMIN={rooms:'القاعات والدورات',teachers:'المعلمون والمعلمات',teacherEval:'تقييم المعلمين',students:'الطلاب',staff:'الموظفون والمهام',reports:'تقارير وملفات المعلمين',announce:'الإعلانات',export:'التصدير',settings:'الإعدادات'};
 const MOCK_TITLES_TEACHER={reports:'تقاريري وأعمالي',uploads:'تقاريري وأعمالي',evals:'تقييماتي',attend:'تحضيري',announce:'الإعلانات',settings:'الإعدادات'};
 
 function mockSubHead(role){
@@ -13034,8 +13026,8 @@ function renderAdmin(){
     teachers:renderAdminTeachers,
     teacherEval:renderAdminTeacherEval,
     students:renderAdminStudents,
-    reports:renderAdminReports,
-    uploads:renderAdminUploads,
+    reports:renderAdminReportsHub,
+    uploads:renderAdminReportsHub,
     announce:renderAdminAnnouncements,
     staff:renderAdminStaff,
     export:renderAdminExport,
@@ -13067,6 +13059,12 @@ function renderTeacherHub(){
   return renderTeacherUploads()
     +`<div class="up-list-title" style="margin:16px 0 4px;">📝 التقرير الأسبوعي</div>`
     +renderTeacherReports();
+}
+
+function renderAdminReportsHub(){
+  return renderAdminReports()
+    +`<div class="up-list-title" style="margin:18px 0 4px;">📎 ملفات المعلمين المرفوعة</div>`
+    +renderAdminUploads();
 }
 
 function renderAdminUploads(){
