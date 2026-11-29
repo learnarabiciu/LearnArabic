@@ -7358,6 +7358,7 @@ function renderTeacherReports(){
       <select
         id="reportRoom"
         class="input"
+        onchange="reportWeekAuto(this.value)"
         required>
 
         <option value="">
@@ -7377,8 +7378,8 @@ function renderTeacherReports(){
       <input
         id="reportWeek"
         class="input"
-        placeholder="الأسبوع / الأسبوع الأول"
-        required>
+        placeholder="يُحدَّد الأسبوع تلقائيًا بعد اختيار القاعة"
+        readonly>
 
       <textarea
         id="reportContent"
@@ -7483,6 +7484,46 @@ function renderTeacherReports(){
     </div>
     `
   );
+}
+
+function reportWeekAuto(roomId){
+
+  const inp=$('reportWeek');
+  if(!inp) return;
+
+  const room=getRoom(roomId);
+
+  const cfg=attCourseCfg();
+
+  const start=
+    room?.startDate || cfg.startDate || '';
+
+  if(!start){
+
+    inp.readOnly=false;
+    inp.value='';
+    inp.placeholder='الأسبوع / الأسبوع الأول';
+
+    return;
+  }
+
+  const d=new Date(start+'T12:00:00');
+
+  const now=new Date();
+
+  let w=
+    Math.floor(
+      (now-d)/(7*24*3600*1000)
+    )+1;
+
+  const weeks=
+    room?.durationWeeks || evCourseWeeks() || 0;
+
+  if(w<1) w=1;
+  if(weeks>0 && w>weeks) w=weeks;
+
+  inp.value='الأسبوع '+w;
+  inp.readOnly=true;
 }
 
 async function addTeacherReport(e){
