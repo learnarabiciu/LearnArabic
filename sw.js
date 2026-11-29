@@ -1,5 +1,5 @@
 /* Service worker بسيط: يجلب أحدث نسخة من الإنترنت دائمًا، ويستخدم النسخة المحفوظة فقط عند انقطاع الاتصال */
-const CACHE = 'taallum-arabic-v2';
+const CACHE = 'taallum-arabic-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'script.js', 'manifest.json',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png'];
 
@@ -14,6 +14,8 @@ self.addEventListener('activate', e => {
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({type:'window'}))
+      .then(cs => cs.forEach(c => c.navigate(c.url)))
   );
 });
 
@@ -24,7 +26,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;      // لا نتدخل في Supabase ولا الخطوط ولا المكتبات
 
   e.respondWith(
-    fetch(req)
+    fetch(req,{cache:'no-cache'})
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
