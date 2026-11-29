@@ -27,6 +27,43 @@ const REPORT_DEDUCTION_REASON = 'لم يرفع التقرير الأسبوعي';
 const MAX_REPORT_IMAGES = 4;
 const AUTO_EXPORT_KEY = 'saqifah:autoExport';
 
+/* ===== إشعارات المتصفح (Web Push) ===== */
+const VAPID_PUBLIC_KEY='BKzwC4kfDM-t1xG9j2psL2bOB9V8OhEGjswc6OZT6TbcYhlNjqjMYV88wVXpPtH191SoLrAVAxgShGasVfNPrUQ';
+function b64ToUint8(b){
+  const p='='.repeat((4-b.length%4)%4);
+  const s=(b+p).replace(/-/g,'+').replace(/_/g,'/');
+  const r=atob(s); const a=new Uint8Array(r.length);
+  for(let i=0;i<r.length;i++) a[i]=r.charCodeAt(i);
+  return a;
+}
+async function pushEnable(){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+      toast('هذا المتصفح لا يدعم الإشعارات',true); return;
+    }
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ toast('الإشعارات غير مفعّلة من إعدادات المتصفح',true); return; }
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToUint8(VAPID_PUBLIC_KEY)});
+    const role=currentTeacherId?'teacher':'admin';
+    const refId=currentTeacherId||currentEmployeeId||'admin';
+    await sb(db().from('push_subscriptions').upsert(
+      {endpoint:sub.endpoint,role,ref_id:refId,keys:sub.toJSON().keys},
+      {onConflict:'endpoint'}
+    ));
+    toast('تم تفعيل الإشعارات على هذا الجهاز');
+  }catch(e){ console.error(e); toast('تعذر تفعيل الإشعارات',true); }
+}
+function pushNotify(payload){
+  try{
+    fetch(SUPABASE_URL+'/functions/v1/notify',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},
+      body:JSON.stringify(payload)
+    }).catch(()=>{});
+  }catch(e){}
+}
+
 /* =========================================================
    ربط تقييم المعلمين بـ Google Drive
    -----------------------------------------------------------
@@ -5604,6 +5641,8 @@ async function addAnnouncement(e){
       mapAnnouncement(row)
     );
 
+    pushNotify({event:'announce',title:message.slice(0,80)});
+
     toast('تم نشر الإعلان');
 
     renderAdmin();
@@ -7189,6 +7228,8 @@ async function addTeacherReport(e){
       mapReport(row)
     );
 
+    pushNotify({event:'report',teacherName:getTeacher(currentTeacherId)?.name||''});
+
     e.target.reset();
 
     toast('تم رفع التقرير بنجاح');
@@ -7404,6 +7445,12 @@ function renderTeacherSettings(){
     'الإعدادات',
 
     `
+    <div class="settings-section">
+
+      <h3>الإشعارات</h3>
+      <button type="button" class="btn" onclick="pushEnable()">تفعيل الإشعارات على هذا الجهاز</button>
+    </div>
+
     <div class="settings-section">
 
       <h3>
@@ -12634,6 +12681,7 @@ async function upHandleFiles(input){
       );
       DATA.teacherUploads.unshift(mapTeacherUpload(row));
       done++;
+      pushNotify({event:'upload',teacherName:getTeacher(tid)?.name||'',fileName:f.name});
     }catch(e){
       console.warn(e);
       toast(e?.message||'تعذر رفع الملف',true);
