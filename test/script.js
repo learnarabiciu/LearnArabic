@@ -7383,30 +7383,10 @@ function renderTeacherReports(){
       <textarea
         id="reportContent"
         class="input"
-        rows="6"
+        rows="10"
+        style="min-height:220px;line-height:1.9"
         placeholder="اكتب التقرير الأسبوعي..."
         required></textarea>
-
-      <input
-        id="reportDrive"
-        class="input"
-        type="url"
-        placeholder="رابط Google Drive (اختياري)">
-
-      <label>
-        صور التقرير
-      </label>
-
-      <input
-        id="reportImages"
-        class="input"
-        type="file"
-        accept="image/*"
-        multiple>
-
-      <small>
-        الحد الأقصى ${MAX_REPORT_IMAGES} صور.
-      </small>
 
       <button
         class="btn primary">
@@ -7518,9 +7498,6 @@ async function addTeacherReport(e){
   const content=
     $('reportContent')?.value.trim();
 
-  const driveLink=
-    $('reportDrive')?.value.trim();
-
   if(!roomId||!week||!content){
 
     toast(
@@ -7531,25 +7508,7 @@ async function addTeacherReport(e){
     return;
   }
 
-  const files=
-    Array.from(
-      $('reportImages')?.files||[]
-    ).slice(
-      0,
-      MAX_REPORT_IMAGES
-    );
-
   try{
-
-    const images=[];
-
-    for(const file of files){
-
-      const data=
-        await compressImage(file);
-
-      images.push(data);
-    }
 
     const row=await sb(
 
@@ -7565,10 +7524,9 @@ async function addTeacherReport(e){
 
         content,
 
-        drive_link:
-          driveLink||null,
+        drive_link:null,
 
-        images
+        images:[]
 
       })
       .select()
