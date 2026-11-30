@@ -3279,6 +3279,87 @@ function evDraftTotal(tid,week,group){
   );
 }
 
+/* شريط حضور الأسبوع بجانب معيار الالتزام بمواعيد المحاضرات */
+function evAttWeekStrip(tid,week,group){
+
+  const gRooms=
+    DATA.rooms.filter(r=>r.groupName===group);
+
+  const start=
+    gRooms.map(r=>r.startDate).filter(Boolean).sort()[0]
+    || attCourseCfg(tid).startDate;
+
+  if(!start || !(week>0)) return '';
+
+  const base=new Date(start+'T12:00:00');
+  base.setDate(base.getDate()+(week-1)*7);
+
+  const cfg=attCourseCfg(tid);
+  const [h,m]=cfg.startTime.split(':').map(Number);
+
+  const now=new Date();
+  const todayIso=attLocalDate();
+
+  const names=['أحد','اثنين','ثلاثاء','أربعاء','خميس'];
+
+  const chips=[];
+
+  for(let i=0;i<7;i++){
+
+    const d=new Date(base);
+    d.setDate(d.getDate()+i);
+
+    const dow=d.getDay();
+    if(dow===5||dow===6) continue;
+
+    const iso=attLocalDate(d);
+    if(iso>todayIso) break;
+
+    const rec=
+      (DATA.attendance||[]).find(
+        r=>r.teacherId===tid && r.date===iso
+      );
+
+    let label, cls;
+
+    if(rec){
+
+      const st=attStatus(rec);
+
+      const tm=
+        new Date(rec.ts).toLocaleTimeString(
+          'ar-SA',{hour:'2-digit',minute:'2-digit'}
+        );
+
+      label=
+        (st==='حاضر'?'✓ ':(st==='متأخر'?'م ':'غ '))+tm;
+
+      cls=attBadge(st);
+
+    }else{
+
+      const cut=new Date(d);
+      cut.setHours(h,m+cfg.absentAfterMinutes,0,0);
+
+      if(iso<todayIso || now>cut){
+        label='غائب';
+        cls='overdue';
+      }else{
+        label='لم يسجل';
+        cls='pending';
+      }
+    }
+
+    chips.push(
+      `<span class="att-chip ${cls}">${names[dow]} ${label}</span>`
+    );
+  }
+
+  if(!chips.length) return '';
+
+  return `<div class="att-strip">${chips.join('')}</div>`;
+}
+
 function renderEvScoreTable(){
 
   const crit=evCriteria();
@@ -3332,6 +3413,7 @@ function renderEvScoreTable(){
                   onclick="upOpenList('${t.id}','${c.key}')">
                   ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
                 </button>`:''}
+                ${(c.key==='attendance'||c.key==='punctual')?evAttWeekStrip(t.id,evWeek,evGroup):''}
               </td>
             `).join('')}
 

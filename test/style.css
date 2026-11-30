@@ -1301,3 +1301,10 @@ body{background:#fff;}
   box-shadow:0 2px 8px rgba(0,0,0,.06);
 }
 .ev-course-card h3{margin:0 0 6px;}
+
+/* شريط حضور الأسبوع في جدول التقييم */
+.att-strip{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;}
+.att-chip{font-size:10px;padding:1px 7px;border-radius:99px;background:#f1eef6;color:var(--muted,#6b6480);white-space:nowrap;}
+.att-chip.done{background:#e3f5ea;color:var(--green);}
+.att-chip.doing{background:#fef2dd;color:var(--orange-dark);}
+.att-chip.overdue{background:var(--red);color:var(--white);}
