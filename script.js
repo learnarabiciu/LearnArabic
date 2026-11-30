@@ -2304,7 +2304,7 @@ function attTodayRec(){
 
 async function teacherCheckIn(){
 
-  if(attTodayRec()) return;
+  if(attTodayRec()){ toast('حضورك مسجل مسبقًا لهذا اليوم.'); return; }
 
   const now=new Date();
   const rec={
@@ -2319,9 +2319,16 @@ async function teacherCheckIn(){
       db().from('app_settings').select('value').eq('key','attendance')
     );
     const cur=(rows&&rows[0]&&rows[0].value)||[];
-    const merged=cur.filter(r=>
-      !(r.teacherId===rec.teacherId&&r.date===rec.date)
-    ).concat([rec]);
+    const existing=cur.find(r=>
+      r.teacherId===rec.teacherId&&r.date===rec.date
+    );
+    if(existing){
+      DATA.attendance=cur;
+      toast('حضورك مسجل مسبقًا لهذا اليوم.');
+      renderTeacher();
+      return;
+    }
+    const merged=cur.concat([rec]);
     await sb(
       db()
       .from('app_settings')
@@ -2344,6 +2351,7 @@ function renderTeacherAttendance(){
   const rec=attTodayRec();
   const mine=(DATA.attendance||[])
     .filter(r=>r.teacherId===currentTeacherId)
+    .filter(r=>{const w=new Date(r.date+'T12:00:00').getDay(); return w!==5&&w!==6;})
     .sort((a,b)=>b.date.localeCompare(a.date))
     .slice(0,14);
   const cfg=attCourseCfg(currentTeacherId);
@@ -13941,6 +13949,7 @@ function renderTeacherAttendance(){
   const cfg=attCourseCfg(currentTeacherId);
   const mine=(DATA.attendance||[])
     .filter(r=>r.teacherId===currentTeacherId)
+    .filter(r=>{const w=new Date(r.date+'T12:00:00').getDay(); return w!==5&&w!==6;})
     .sort((a,b)=>b.date.localeCompare(a.date))
     .slice(0,14);
   const fmtT=ts=>new Date(ts).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
@@ -13949,13 +13958,12 @@ function renderTeacherAttendance(){
   const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const now=new Date();
   const todayIso=isoLocal(now);
-  const dow=(now.getDay()+1)%7;
-  const sat=new Date(now); sat.setDate(now.getDate()-dow);
-  const names=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+  const sun=new Date(now); sun.setDate(now.getDate()-now.getDay());
+  const names=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
   const byDate={};
   (DATA.attendance||[]).filter(r=>r.teacherId===currentTeacherId).forEach(r=>{byDate[r.date]=r;});
   const days=names.map((n,i)=>{
-    const d=new Date(sat); d.setDate(sat.getDate()+i);
+    const d=new Date(sun); d.setDate(sun.getDate()+i);
     const iso=isoLocal(d);
     const r=byDate[iso];
     let cls='';
