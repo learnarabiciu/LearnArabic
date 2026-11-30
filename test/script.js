@@ -13986,7 +13986,8 @@ function renderTeacherAttendance(){
     const r=byDate[iso];
     let cls='';
     if(r){const st=attStatus(r); cls=st==='حاضر'?'g':st==='متأخر'?'y':'r';}
-    return `<div class="mp-day ${cls}${iso===todayIso?' today':''}">${n}</div>`;
+    const pt=r?(attStatus(r)==='حاضر'?'1':attStatus(r)==='متأخر'?'0.5':'0'):'';
+    return `<div class="mp-day ${cls}${iso===todayIso?' today':''}">${n}${pt?`<small>${pt}</small>`:''}</div>`;
   }).join('');
 
   return panel('تحضيري',`
@@ -14016,6 +14017,7 @@ function renderTeacherAttendance(){
     <div class="card-inner" style="margin-top:14px;">
       <h3>هذا الأسبوع</h3>
       <div class="mp-days">${days}</div>
+      <div class="hint" style="margin-top:8px;">نقاط هذا الأسبوع: ${evAttAutoScore(currentTeacherId,upCurrentWeek(currentTeacherId),(DATA.rooms.find(r=>r.teacherId===currentTeacherId)||{}).groupName||null)??'—'} من 5 (حاضر 1 · متأخر 0.5 · غائب 0)</div>
     </div>
     <div class="card-inner" style="margin-top:14px;">
       <h3>سجل حضوري</h3>
