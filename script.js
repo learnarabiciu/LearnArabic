@@ -1843,6 +1843,14 @@ function renderAdminTeachers(){
               <td style="display:flex;gap:6px;flex-wrap:wrap;">
 
                 <button
+                  class="btn primary small"
+                  onclick="evRateNow('${t.id}')">
+
+                  قيّم الآن
+
+                </button>
+
+                <button
                   class="btn ghost small"
                   onclick="createTeacherDriveFolder('${t.id}')">
 
@@ -2947,6 +2955,47 @@ function renderAdminTeacherEval(){
   );
 }
 
+function evRateNow(tid){
+
+  const room=
+    DATA.rooms.find(r=>r.teacherId===tid);
+
+  evGroup=room?.groupName||'';
+
+  const cfg=attCourseCfg(tid);
+
+  const start=room?.startDate||cfg.startDate||'';
+
+  let w=1;
+
+  if(start){
+
+    w=
+      Math.floor(
+        (Date.now()-new Date(start+'T12:00:00'))/(7*24*3600*1000)
+      )+1;
+
+    if(w<1) w=1;
+
+    const weeks=
+      evGroup?evGroupWeeks(evGroup):evCourseWeeks();
+
+    if(weeks>0 && w>weeks) w=weeks;
+  }
+
+  evWeek=w;
+  evTab='score';
+  adminTab='teacherEval';
+
+  renderAdmin();
+
+  setTimeout(()=>{
+    document
+      .querySelector(`[data-t="${tid}"]`)
+      ?.scrollIntoView({block:'center',behavior:'smooth'});
+  },50);
+}
+
 function evGoTab(k){
 
   evTab=k;
@@ -3215,6 +3264,16 @@ function evDraftWeek(week,group){
       ...(evScoreRow(t.id,week,group)?.scores||{}),
       ...(evDraft[key][t.id]||{})
     };
+
+    /* تعبئة تلقائية لكل المعايير (لا تمس درجة محفوظة أو مدخلة) */
+    const d0=evDraft[key][t.id];
+
+    evCriteria().forEach(c=>{
+      if(d0[c.key]===undefined || d0[c.key]===null || d0[c.key]===''){
+        const a=evAutoScore(t.id,c.key,week,group);
+        if(a!==null) d0[c.key]=a;
+      }
+    });
   });
 
   return evDraft[key];
@@ -3228,6 +3287,158 @@ function evDraftTotal(tid,week,group){
     (s,c)=>s+(Number(d[c.key])||0),
     0
   );
+}
+
+/* بيانات حضور الأسبوع لمعلم في التقييم */
+function evAttWeekDays(tid,week,group){
+
+  const gRooms=
+    DATA.rooms.filter(r=>r.groupName===group);
+
+  const start=
+    gRooms.map(r=>r.startDate).filter(Boolean).sort()[0]
+    || attCourseCfg(tid).startDate;
+
+  if(!start || !(week>0)) return [];
+
+  const base=new Date(start+'T12:00:00');
+  base.setDate(base.getDate()+(week-1)*7);
+
+  const cfg=attCourseCfg(tid);
+  const [h,m]=cfg.startTime.split(':').map(Number);
+
+  const now=new Date();
+  const todayIso=attLocalDate();
+
+  const names=['أحد','اثنين','ثلاثاء','أربعاء','خميس'];
+
+  const days=[];
+
+  for(let i=0;i<7;i++){
+
+    const d=new Date(base);
+    d.setDate(d.getDate()+i);
+
+    const dow=d.getDay();
+    if(dow===5||dow===6) continue;
+
+    const iso=attLocalDate(d);
+    if(iso>todayIso) break;
+
+    const rec=
+      (DATA.attendance||[]).find(
+        r=>r.teacherId===tid && r.date===iso
+      );
+
+    let st, tm='';
+
+    if(rec){
+
+      st=attStatus(rec);
+
+      tm=
+        new Date(rec.ts).toLocaleTimeString(
+          'ar-SA',{hour:'2-digit',minute:'2-digit'}
+        );
+
+    }else{
+
+      const cut=new Date(d);
+      cut.setHours(h,m+cfg.absentAfterMinutes,0,0);
+
+      st=(iso<todayIso || now>cut)?'غائب':'لم يسجل';
+    }
+
+    days.push({name:names[dow], st, tm});
+  }
+
+  return days;
+}
+
+/* الدرجة التلقائية لأي معيار: الحضور من البصمة، وباقي المعايير من رفعات الأسبوع */
+function evAutoScore(tid,key,week,group){
+
+  if(key==='attendance' || key==='punctual'){
+    return evAttAutoScore(tid,week,group);
+  }
+
+  if(UPLOAD_CATEGORIES.some(c=>c.key===key)){
+    const n=upCount(tid,key,week);
+    return n>=2?5:(n===1?3:0);
+  }
+
+  return null;
+}
+
+/* متوسط درجة الحضور من بصمة الأسبوع: حاضر 5، متأخر 3، غائب 0 (بدون اليوم المفتوح أو الأيام القادمة) */
+function evAttAutoScore(tid,week,group){
+
+  const days=
+    evAttWeekDays(tid,week,group).filter(d=>d.st!=='لم يسجل');
+
+  if(!days.length) return null;
+
+  const pts=d=>d.st==='حاضر'?5:(d.st==='متأخر'?3:0);
+
+  return Math.round(
+    days.reduce((s,d)=>s+pts(d),0)/days.length*2
+  )/2;
+}
+
+/* نافذة حضور الأسبوع عند الضغط على أيقونة الحضور */
+function evAttPop(ev,tid){
+
+  ev.stopPropagation();
+
+  document.querySelectorAll('.att-pop').forEach(p=>p.remove());
+
+  const t=getTeacher(tid);
+
+  const days=evAttWeekDays(tid,evWeek,evGroup);
+
+  const pop=document.createElement('div');
+  pop.className='att-pop';
+
+  pop.innerHTML=
+    `<div class="att-pop-head">
+       <b>${esc(t?.name||'')}</b>
+       <small>حضور الأسبوع ${evWeek}</small>
+       <button type="button" class="att-pop-x" onclick="this.closest('.att-pop').remove()">✕</button>
+     </div>`
+    +(days.length
+      ? days.map(d=>`
+        <div class="att-pop-row">
+          <span>${d.name}</span>
+          <span class="status-badge ${d.st==='لم يسجل'?'doing':attBadge(d.st)}">
+            ${d.st}${d.tm?' · '+d.tm:''}
+          </span>
+        </div>`).join('')
+      : `<div class="att-pop-row"><span>لا بيانات</span></div>`);
+
+  document.body.appendChild(pop);
+
+  const r=ev.currentTarget.getBoundingClientRect();
+
+  const w=pop.offsetWidth;
+
+  pop.style.top=(r.bottom+window.scrollY+6)+'px';
+
+  let left=r.left+window.scrollX;
+  if(left+w>window.innerWidth-8) left=window.innerWidth-w-8;
+  if(left<8) left=8;
+  pop.style.left=left+'px';
+
+  setTimeout(()=>{
+    document.addEventListener(
+      'click',
+      function h(e){
+        if(!pop.contains(e.target)){
+          pop.remove();
+          document.removeEventListener('click',h);
+        }
+      }
+    );
+  },0);
 }
 
 function renderEvScoreTable(){
@@ -3282,6 +3493,14 @@ function renderEvScoreTable(){
                   title="أعمال مرفوعة من المنصة"
                   onclick="upOpenList('${t.id}','${c.key}')">
                   ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
+                </button>`:''}
+                ${c.key==='attendance'?`
+                <button
+                  type="button"
+                  class="att-pop-btn"
+                  title="حضور الأسبوع يومًا بيوم"
+                  onclick="evAttPop(event,'${t.id}')">
+                  ${icon('hand',11)}
                 </button>`:''}
               </td>
             `).join('')}
@@ -12905,6 +13124,7 @@ const UPLOAD_CATEGORIES=[
   {key:'ppt',        label:'العروض'},
   {key:'enrich',     label:'الأنشطة الإثرائية'},
   {key:'creativity', label:'الابداع والابتكار العلمي'},
+  {key:'ai',         label:'أدوات الذكاء الاصطناعي'},
   {key:'assessment', label:'أساليب التقويم'}
 ];
 
