@@ -2304,7 +2304,7 @@ function attTodayRec(){
 
 async function teacherCheckIn(){
 
-  if(attTodayRec()) return;
+  if(attTodayRec()){ toast('حضورك مسجل مسبقًا لهذا اليوم.'); return; }
 
   const now=new Date();
   const rec={
@@ -2319,9 +2319,16 @@ async function teacherCheckIn(){
       db().from('app_settings').select('value').eq('key','attendance')
     );
     const cur=(rows&&rows[0]&&rows[0].value)||[];
-    const merged=cur.filter(r=>
-      !(r.teacherId===rec.teacherId&&r.date===rec.date)
-    ).concat([rec]);
+    const existing=cur.find(r=>
+      r.teacherId===rec.teacherId&&r.date===rec.date
+    );
+    if(existing){
+      DATA.attendance=cur;
+      toast('حضورك مسجل مسبقًا لهذا اليوم.');
+      renderTeacher();
+      return;
+    }
+    const merged=cur.concat([rec]);
     await sb(
       db()
       .from('app_settings')
