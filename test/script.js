@@ -3264,6 +3264,17 @@ function evDraftWeek(week,group){
       ...(evScoreRow(t.id,week,group)?.scores||{}),
       ...(evDraft[key][t.id]||{})
     };
+
+    /* تعبئة تلقائية لمعيار الحضور من بصمة الأسبوع (لا تمس درجة محفوظة أو مدخلة) */
+    const d0=evDraft[key][t.id];
+
+    if(
+      evCriteria().some(c=>c.key==='attendance') &&
+      (d0.attendance===undefined || d0.attendance===null || d0.attendance==='')
+    ){
+      const a=evAttAutoScore(t.id,week,group);
+      if(a!==null) d0.attendance=a;
+    }
   });
 
   return evDraft[key];
@@ -3343,6 +3354,21 @@ function evAttWeekDays(tid,week,group){
   }
 
   return days;
+}
+
+/* متوسط درجة الحضور من بصمة الأسبوع: حاضر 5، متأخر 3، غائب 0 (بدون اليوم المفتوح أو الأيام القادمة) */
+function evAttAutoScore(tid,week,group){
+
+  const days=
+    evAttWeekDays(tid,week,group).filter(d=>d.st!=='لم يسجل');
+
+  if(!days.length) return null;
+
+  const pts=d=>d.st==='حاضر'?5:(d.st==='متأخر'?3:0);
+
+  return Math.round(
+    days.reduce((s,d)=>s+pts(d),0)/days.length*2
+  )/2;
 }
 
 /* نافذة حضور الأسبوع عند الضغط على أيقونة الحضور */
