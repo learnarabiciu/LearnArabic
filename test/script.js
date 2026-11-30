@@ -13935,8 +13935,10 @@ function renderTeacherUploads(){
               <span class="up-meta">${esc(upCatLabel(u.category))} · ${upFmtSize(u.sizeBytes)}</span>
             </div>
             <div class="up-item-actions">
-              <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
-              <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>
+              ${u.driveFileId
+                ? '<span class="up-archived">محفوظ في Drive</span>'
+                : `<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
+                   <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`}
             </div>
           </div>`).join('')
         : '<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
