@@ -3413,7 +3413,7 @@ function renderEvScoreTable(){
                   onclick="upOpenList('${t.id}','${c.key}')">
                   ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
                 </button>`:''}
-                ${(c.key==='attendance'||c.key==='punctual')?evAttWeekStrip(t.id,evWeek,evGroup):''}
+                ${c.key==='attendance'?evAttWeekStrip(t.id,evWeek,evGroup):''}
               </td>
             `).join('')}
 
