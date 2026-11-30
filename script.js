@@ -2302,46 +2302,43 @@ function attTodayRec(){
   );
 }
 
+/* نافذة التحضير: للجميع من 7:30 صباحًا حتى 12:30 ظهرًا */
+function attWindow(tid){
+  const now=new Date();
+  const open=new Date(); open.setHours(7,30,0,0);
+  const close=new Date(); close.setHours(12,30,0,0);
+  const fmt=d=>d.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
+  if(now<open) return {state:'before',openTxt:fmt(open)};
+  if(now>close) return {state:'closed'};
+  return {state:'open'};
+}
+
 async function teacherCheckIn(){
 
   if(attTodayRec()){ toast('حضورك مسجل مسبقًا لهذا اليوم.'); return; }
 
-  const now=new Date();
-  const rec={
-    teacherId:currentTeacherId,
-    date:attLocalDate(now),
-    ts:now.toISOString()
-  };
-  DATA.attendance=(DATA.attendance||[]).concat([rec]);
+  const w=attWindow(currentTeacherId);
+  if(w.state==='before'){ toast('التحضير يفتح الساعة '+w.openTxt,true); return; }
+  if(w.state==='closed'){ toast('انتهى وقت التحضير لهذا اليوم.',true); return; }
 
   try{
-    const rows=await sb(
-      db().from('app_settings').select('value').eq('key','attendance')
+    let code=null;
+    try{ code=localStorage.getItem('saqifah:teacherCode'); }catch(e){}
+    const res=await sb(
+      db().rpc('record_teacher_check_in',{p_id:currentTeacherId,p_code:code})
     );
-    const cur=(rows&&rows[0]&&rows[0].value)||[];
-    const existing=cur.find(r=>
-      r.teacherId===rec.teacherId&&r.date===rec.date
-    );
-    if(existing){
-      DATA.attendance=cur;
-      toast('حضورك مسجل مسبقًا لهذا اليوم.');
-      renderTeacher();
-      return;
+    if(res&&res.ok){
+      DATA.attendance=res.all||DATA.attendance||[];
+      toast(res.already?'حضورك مسجل مسبقًا لهذا اليوم.':'تم تسجيل حضورك اليوم.');
+    }else if(res&&res.error==='not_open'){
+      toast('التحضير يفتح الساعة '+(res.opens_at||''),true);
+    }else if(res&&res.error==='closed'){
+      toast('انتهى وقت التحضير لهذا اليوم.',true);
+    }else{
+      toast('تعذر تسجيل الحضور، حاول مرة أخرى.',true);
     }
-    const merged=cur.concat([rec]);
-    await sb(
-      db()
-      .from('app_settings')
-      .upsert({
-        key:'attendance',
-        value:merged,
-        updated_at:new Date().toISOString()
-      })
-    );
-    DATA.attendance=merged;
-    toast('تم تسجيل حضورك اليوم.');
   }catch(e){
-    toast('تم تسجيل حضورك محليًا — سيُعتمد بعد تفعيل صلاحية الحفظ.',true);
+    toast('تعذر الاتصال بالخادم، حاول مرة أخرى.',true);
   }
   renderTeacher();
 }
@@ -13947,6 +13944,7 @@ function renderTeacherUploads(){
 function renderTeacherAttendance(){
   const rec=attTodayRec();
   const cfg=attCourseCfg(currentTeacherId);
+  const win=attWindow(currentTeacherId);
   const mine=(DATA.attendance||[])
     .filter(r=>r.teacherId===currentTeacherId)
     .filter(r=>{const w=new Date(r.date+'T12:00:00').getDay(); return w!==5&&w!==6;})
@@ -13980,9 +13978,15 @@ function renderTeacherAttendance(){
           <h3 style="margin:8px 0 8px;">تسجيل الحضور</h3>
           <span class="mp-status-pill">${attStatus(rec)} ${fmtT(rec.ts)}</span>
         `
-        : `
+        : win.state==='open'
+        ? `
           <button type="button" class="mp-fp" onclick="teacherCheckIn()" aria-label="تسجيل الحضور">${icon('hand',52)}</button>
           <h3 style="margin:8px 0 8px;">تسجيل الحضور</h3>
+        `
+        : `
+          <div class="mp-fp" style="opacity:.4;pointer-events:none;">${icon('hand',52)}</div>
+          <h3 style="margin:8px 0 8px;">تسجيل الحضور</h3>
+          <span class="mp-status-pill">${win.state==='before'?'التحضير يفتح الساعة '+win.openTxt:'انتهى وقت التحضير لهذا اليوم'}</span>
         `
       }
       <div class="hint" style="margin-top:10px;">
