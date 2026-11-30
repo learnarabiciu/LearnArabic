@@ -3375,7 +3375,7 @@ function evAutoScore(tid,key,week,group){
   return null;
 }
 
-/* متوسط درجة الحضور من بصمة الأسبوع: حاضر 5، متأخر 3، غائب 0 (بدون اليوم المفتوح أو الأيام القادمة) */
+/* مجموع نقاط الحضور اليومية: حاضر 1، متأخر 0.5، غائب 0 — خمسة أيام = 5 كحد أقصى (بدون اليوم المفتوح أو الأيام القادمة) */
 function evAttAutoScore(tid,week,group){
 
   const days=
@@ -3383,10 +3383,10 @@ function evAttAutoScore(tid,week,group){
 
   if(!days.length) return null;
 
-  const pts=d=>d.st==='حاضر'?5:(d.st==='متأخر'?3:0);
+  const pts=d=>d.st==='حاضر'?1:(d.st==='متأخر'?0.5:0);
 
   return Math.round(
-    days.reduce((s,d)=>s+pts(d),0)/days.length*2
+    days.reduce((s,d)=>s+pts(d),0)*2
   )/2;
 }
 
@@ -3407,7 +3407,7 @@ function evAttPop(ev,tid){
   pop.innerHTML=
     `<div class="att-pop-head">
        <b>${esc(t?.name||'')}</b>
-       <small>حضور الأسبوع ${evWeek}</small>
+       <small>حضور الأسبوع ${evWeek}${evAttAutoScore(tid,evWeek,evGroup)!=null?` · المجموع ${evAttAutoScore(tid,evWeek,evGroup)} من 5`:''}</small>
        <button type="button" class="att-pop-x" onclick="this.closest('.att-pop').remove()">✕</button>
      </div>`
     +(days.length
@@ -3415,7 +3415,7 @@ function evAttPop(ev,tid){
         <div class="att-pop-row">
           <span>${d.name}</span>
           <span class="status-badge ${d.st==='لم يسجل'?'doing':attBadge(d.st)}">
-            ${d.st}${d.tm?' · '+d.tm:''}
+            ${d.st}${d.tm?' · '+d.tm:''}${d.st==='حاضر'?' · 1':d.st==='متأخر'?' · 0.5':d.st==='غائب'?' · 0':''}
           </span>
         </div>`).join('')
       : `<div class="att-pop-row"><span>لا بيانات</span></div>`);
@@ -13986,7 +13986,8 @@ function renderTeacherAttendance(){
     const r=byDate[iso];
     let cls='';
     if(r){const st=attStatus(r); cls=st==='حاضر'?'g':st==='متأخر'?'y':'r';}
-    return `<div class="mp-day ${cls}${iso===todayIso?' today':''}">${n}</div>`;
+    const pt=r?(attStatus(r)==='حاضر'?'1':attStatus(r)==='متأخر'?'0.5':'0'):'';
+    return `<div class="mp-day ${cls}${iso===todayIso?' today':''}">${n}${pt?`<small>${pt}</small>`:''}</div>`;
   }).join('');
 
   return panel('تحضيري',`
@@ -14016,12 +14017,13 @@ function renderTeacherAttendance(){
     <div class="card-inner" style="margin-top:14px;">
       <h3>هذا الأسبوع</h3>
       <div class="mp-days">${days}</div>
+      <div class="hint" style="margin-top:8px;">نقاط هذا الأسبوع: ${evAttAutoScore(currentTeacherId,upCurrentWeek(currentTeacherId),(DATA.rooms.find(r=>r.teacherId===currentTeacherId)||{}).groupName||null)??'—'} من 5 (حاضر 1 · متأخر 0.5 · غائب 0)</div>
     </div>
     <div class="card-inner" style="margin-top:14px;">
       <h3>سجل حضوري</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>اليوم</th><th>وقت البصمة</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>اليوم</th><th>وقت البصمة</th><th>الحالة</th><th>النقاط</th></tr></thead>
           <tbody>
             ${
               mine.length
@@ -14030,8 +14032,9 @@ function renderTeacherAttendance(){
                     <td>${fmtD(r.date)}</td>
                     <td>${fmtT(r.ts)}</td>
                     <td><b class="${attStatus(r)==='حاضر'?'':'warn'}">${attStatus(r)}</b></td>
+                    <td>${attStatus(r)==='حاضر'?'1':attStatus(r)==='متأخر'?'0.5':'0'}</td>
                   </tr>`).join('')
-              : '<tr><td colspan="3">لا توجد بصمات مسجلة بعد.</td></tr>'
+              : '<tr><td colspan="4">لا توجد بصمات مسجلة بعد.</td></tr>'
             }
           </tbody>
         </table>
