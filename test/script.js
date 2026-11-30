@@ -13214,7 +13214,8 @@ function upSafeName(name){
   return base.slice(-80)||'file';
 }
 
-function upItemHtml(u,withDelete){
+function upItemHtml(u,withDelete,forTeacher){
+  const archived=!!u.driveFileId;
   return `
     <div class="up-item">
       <div class="up-item-main">
@@ -13223,8 +13224,10 @@ function upItemHtml(u,withDelete){
         <span class="up-meta">${esc(upCatLabel(u.category))} · أسبوع ${u.week} · ${upFmtSize(u.sizeBytes)}</span>
       </div>
       <div class="up-item-actions">
-        <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>
-        ${withDelete?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
+        ${(forTeacher&&archived)
+          ?'<span class="up-archived">محفوظ في Drive</span>'
+          :`<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>`}
+        ${withDelete&&!archived?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
       </div>
     </div>`;
 }
@@ -13258,7 +13261,7 @@ function renderTeacherUploads(){
 
     <h4 style="margin:14px 0 8px;">أعمالي — الأسبوع ${week} (${weekCount})</h4>
     <div class="up-list">
-      ${mine.length?mine.map(u=>upItemHtml(u,true)).join(''):'<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
+      ${mine.length?mine.map(u=>upItemHtml(u,true,true)).join(''):'<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
     </div>
   `);
 }
