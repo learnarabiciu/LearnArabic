@@ -3265,16 +3265,15 @@ function evDraftWeek(week,group){
       ...(evDraft[key][t.id]||{})
     };
 
-    /* تعبئة تلقائية لمعيار الحضور من بصمة الأسبوع (لا تمس درجة محفوظة أو مدخلة) */
+    /* تعبئة تلقائية لكل المعايير (لا تمس درجة محفوظة أو مدخلة) */
     const d0=evDraft[key][t.id];
 
-    if(
-      evCriteria().some(c=>c.key==='attendance') &&
-      (d0.attendance===undefined || d0.attendance===null || d0.attendance==='')
-    ){
-      const a=evAttAutoScore(t.id,week,group);
-      if(a!==null) d0.attendance=a;
-    }
+    evCriteria().forEach(c=>{
+      if(d0[c.key]===undefined || d0[c.key]===null || d0[c.key]===''){
+        const a=evAutoScore(t.id,c.key,week,group);
+        if(a!==null) d0[c.key]=a;
+      }
+    });
   });
 
   return evDraft[key];
@@ -3354,6 +3353,21 @@ function evAttWeekDays(tid,week,group){
   }
 
   return days;
+}
+
+/* الدرجة التلقائية لأي معيار: الحضور من البصمة، وباقي المعايير من رفعات الأسبوع */
+function evAutoScore(tid,key,week,group){
+
+  if(key==='attendance' || key==='punctual'){
+    return evAttAutoScore(tid,week,group);
+  }
+
+  if(UPLOAD_CATEGORIES.some(c=>c.key===key)){
+    const n=upCount(tid,key,week);
+    return n>=2?5:(n===1?3:0);
+  }
+
+  return null;
 }
 
 /* متوسط درجة الحضور من بصمة الأسبوع: حاضر 5، متأخر 3، غائب 0 (بدون اليوم المفتوح أو الأيام القادمة) */
@@ -13110,6 +13124,7 @@ const UPLOAD_CATEGORIES=[
   {key:'ppt',        label:'العروض'},
   {key:'enrich',     label:'الأنشطة الإثرائية'},
   {key:'creativity', label:'الابداع والابتكار العلمي'},
+  {key:'ai',         label:'أدوات الذكاء الاصطناعي'},
   {key:'assessment', label:'أساليب التقويم'}
 ];
 
