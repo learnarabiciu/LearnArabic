@@ -7075,7 +7075,21 @@ function renderTeacherEvals(){
   const rows=
     DATA.teacherScores
       .filter(r=>r.teacherId===currentTeacherId)
+      .map(r=>({...r,scores:{...(r.scores||{})}}))
       .sort((a,b)=>a.week-b.week);
+
+  /* عرض الدرجات التلقائية للأسبوع الحالي مباشرة (المحفوظ يتقدّم) */
+  const curW=upCurrentWeek(currentTeacherId);
+  const curG=(DATA.rooms.find(r=>r.teacherId===currentTeacherId)||{}).groupName||null;
+  let curRow=rows.find(r=>r.week===curW);
+  let hasAuto=false;
+  if(!curRow){ curRow={week:curW,scores:{}}; rows.push(curRow); }
+  crit.forEach(c=>{
+    if(curRow.scores[c.key]===undefined||curRow.scores[c.key]===null||curRow.scores[c.key]===''){
+      const a=evAutoScore(currentTeacherId,c.key,curW,curG);
+      if(a!==null&&a!==undefined){ curRow.scores[c.key]=a; hasAuto=true; }
+    }
+  });
 
   const weekCards=
     rows.length
@@ -7094,6 +7108,7 @@ function renderTeacherEvals(){
             <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               الأسبوع ${r.week}
               <span class="assignee-tag" style="background:#ede9fe;color:#5b21b6;">${esc(wtype)}</span>
+              ${r===curRow&&hasAuto?'<span class="assignee-tag" style="background:#ecfdf5;color:#047857;">تحديث تلقائي</span>':''}
               <span style="margin-inline-start:auto;font-size:14px;color:#6b7280;">
                 المجموع: ${total} من ${maxTotal} (${pct}٪)
               </span>
@@ -13214,7 +13229,8 @@ function upSafeName(name){
   return base.slice(-80)||'file';
 }
 
-function upItemHtml(u,withDelete){
+function upItemHtml(u,withDelete,forTeacher){
+  const archived=!!u.driveFileId;
   return `
     <div class="up-item">
       <div class="up-item-main">
@@ -13223,8 +13239,10 @@ function upItemHtml(u,withDelete){
         <span class="up-meta">${esc(upCatLabel(u.category))} · أسبوع ${u.week} · ${upFmtSize(u.sizeBytes)}</span>
       </div>
       <div class="up-item-actions">
-        <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>
-        ${withDelete?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
+        ${(forTeacher&&archived)
+          ?'<span class="up-archived">محفوظ في Drive</span>'
+          :`<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>`}
+        ${withDelete&&!archived?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
       </div>
     </div>`;
 }
@@ -13258,7 +13276,7 @@ function renderTeacherUploads(){
 
     <h4 style="margin:14px 0 8px;">أعمالي — الأسبوع ${week} (${weekCount})</h4>
     <div class="up-list">
-      ${mine.length?mine.map(u=>upItemHtml(u,true)).join(''):'<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
+      ${mine.length?mine.map(u=>upItemHtml(u,true,true)).join(''):'<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
     </div>
   `);
 }
@@ -13932,8 +13950,10 @@ function renderTeacherUploads(){
               <span class="up-meta">${esc(upCatLabel(u.category))} · ${upFmtSize(u.sizeBytes)}</span>
             </div>
             <div class="up-item-actions">
-              <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
-              <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>
+              ${u.driveFileId
+                ? '<span class="up-archived">محفوظ في Drive</span>'
+                : `<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
+                   <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`}
             </div>
           </div>`).join('')
         : '<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
