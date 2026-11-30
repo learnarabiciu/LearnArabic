@@ -7075,7 +7075,21 @@ function renderTeacherEvals(){
   const rows=
     DATA.teacherScores
       .filter(r=>r.teacherId===currentTeacherId)
+      .map(r=>({...r,scores:{...(r.scores||{})}}))
       .sort((a,b)=>a.week-b.week);
+
+  /* عرض الدرجات التلقائية للأسبوع الحالي مباشرة (المحفوظ يتقدّم) */
+  const curW=upCurrentWeek(currentTeacherId);
+  const curG=(DATA.rooms.find(r=>r.teacherId===currentTeacherId)||{}).groupName||null;
+  let curRow=rows.find(r=>r.week===curW);
+  let hasAuto=false;
+  if(!curRow){ curRow={week:curW,scores:{}}; rows.push(curRow); }
+  crit.forEach(c=>{
+    if(curRow.scores[c.key]===undefined||curRow.scores[c.key]===null||curRow.scores[c.key]===''){
+      const a=evAutoScore(currentTeacherId,c.key,curW,curG);
+      if(a!==null&&a!==undefined){ curRow.scores[c.key]=a; hasAuto=true; }
+    }
+  });
 
   const weekCards=
     rows.length
@@ -7094,6 +7108,7 @@ function renderTeacherEvals(){
             <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               الأسبوع ${r.week}
               <span class="assignee-tag" style="background:#ede9fe;color:#5b21b6;">${esc(wtype)}</span>
+              ${r===curRow&&hasAuto?'<span class="assignee-tag" style="background:#ecfdf5;color:#047857;">تحديث تلقائي</span>':''}
               <span style="margin-inline-start:auto;font-size:14px;color:#6b7280;">
                 المجموع: ${total} من ${maxTotal} (${pct}٪)
               </span>
