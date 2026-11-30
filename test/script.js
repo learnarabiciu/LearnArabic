@@ -3279,8 +3279,8 @@ function evDraftTotal(tid,week,group){
   );
 }
 
-/* شريط حضور الأسبوع بجانب معيار الالتزام بمواعيد المحاضرات */
-function evAttWeekStrip(tid,week,group){
+/* بيانات حضور الأسبوع لمعلم في التقييم */
+function evAttWeekDays(tid,week,group){
 
   const gRooms=
     DATA.rooms.filter(r=>r.groupName===group);
@@ -3289,7 +3289,7 @@ function evAttWeekStrip(tid,week,group){
     gRooms.map(r=>r.startDate).filter(Boolean).sort()[0]
     || attCourseCfg(tid).startDate;
 
-  if(!start || !(week>0)) return '';
+  if(!start || !(week>0)) return [];
 
   const base=new Date(start+'T12:00:00');
   base.setDate(base.getDate()+(week-1)*7);
@@ -3302,7 +3302,7 @@ function evAttWeekStrip(tid,week,group){
 
   const names=['أحد','اثنين','ثلاثاء','أربعاء','خميس'];
 
-  const chips=[];
+  const days=[];
 
   for(let i=0;i<7;i++){
 
@@ -3320,44 +3320,85 @@ function evAttWeekStrip(tid,week,group){
         r=>r.teacherId===tid && r.date===iso
       );
 
-    let label, cls;
+    let st, tm='';
 
     if(rec){
 
-      const st=attStatus(rec);
+      st=attStatus(rec);
 
-      const tm=
+      tm=
         new Date(rec.ts).toLocaleTimeString(
           'ar-SA',{hour:'2-digit',minute:'2-digit'}
         );
-
-      label=
-        (st==='حاضر'?'✓ ':(st==='متأخر'?'م ':'غ '))+tm;
-
-      cls=attBadge(st);
 
     }else{
 
       const cut=new Date(d);
       cut.setHours(h,m+cfg.absentAfterMinutes,0,0);
 
-      if(iso<todayIso || now>cut){
-        label='غائب';
-        cls='overdue';
-      }else{
-        label='لم يسجل';
-        cls='pending';
-      }
+      st=(iso<todayIso || now>cut)?'غائب':'لم يسجل';
     }
 
-    chips.push(
-      `<span class="att-chip ${cls}">${names[dow]} ${label}</span>`
-    );
+    days.push({name:names[dow], st, tm});
   }
 
-  if(!chips.length) return '';
+  return days;
+}
 
-  return `<div class="att-strip">${chips.join('')}</div>`;
+/* نافذة حضور الأسبوع عند الضغط على أيقونة الحضور */
+function evAttPop(ev,tid){
+
+  ev.stopPropagation();
+
+  document.querySelectorAll('.att-pop').forEach(p=>p.remove());
+
+  const t=getTeacher(tid);
+
+  const days=evAttWeekDays(tid,evWeek,evGroup);
+
+  const pop=document.createElement('div');
+  pop.className='att-pop';
+
+  pop.innerHTML=
+    `<div class="att-pop-head">
+       <b>${esc(t?.name||'')}</b>
+       <small>حضور الأسبوع ${evWeek}</small>
+       <button type="button" class="att-pop-x" onclick="this.closest('.att-pop').remove()">✕</button>
+     </div>`
+    +(days.length
+      ? days.map(d=>`
+        <div class="att-pop-row">
+          <span>${d.name}</span>
+          <span class="status-badge ${d.st==='لم يسجل'?'doing':attBadge(d.st)}">
+            ${d.st}${d.tm?' · '+d.tm:''}
+          </span>
+        </div>`).join('')
+      : `<div class="att-pop-row"><span>لا بيانات</span></div>`);
+
+  document.body.appendChild(pop);
+
+  const r=ev.currentTarget.getBoundingClientRect();
+
+  const w=pop.offsetWidth;
+
+  pop.style.top=(r.bottom+window.scrollY+6)+'px';
+
+  let left=r.left+window.scrollX;
+  if(left+w>window.innerWidth-8) left=window.innerWidth-w-8;
+  if(left<8) left=8;
+  pop.style.left=left+'px';
+
+  setTimeout(()=>{
+    document.addEventListener(
+      'click',
+      function h(e){
+        if(!pop.contains(e.target)){
+          pop.remove();
+          document.removeEventListener('click',h);
+        }
+      }
+    );
+  },0);
 }
 
 function renderEvScoreTable(){
@@ -3413,7 +3454,14 @@ function renderEvScoreTable(){
                   onclick="upOpenList('${t.id}','${c.key}')">
                   ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
                 </button>`:''}
-                ${c.key==='attendance'?evAttWeekStrip(t.id,evWeek,evGroup):''}
+                ${c.key==='attendance'?`
+                <button
+                  type="button"
+                  class="att-pop-btn"
+                  title="حضور الأسبوع يومًا بيوم"
+                  onclick="evAttPop(event,'${t.id}')">
+                  ${icon('hand',11)}
+                </button>`:''}
               </td>
             `).join('')}
 

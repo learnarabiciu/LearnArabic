@@ -1302,9 +1302,10 @@ body{background:#fff;}
 }
 .ev-course-card h3{margin:0 0 6px;}
 
-/* شريط حضور الأسبوع في جدول التقييم */
-.att-strip{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;}
-.att-chip{font-size:10px;padding:1px 7px;border-radius:99px;background:#f1eef6;color:var(--muted,#6b6480);white-space:nowrap;}
-.att-chip.done{background:#e3f5ea;color:var(--green);}
-.att-chip.doing{background:#fef2dd;color:var(--orange-dark);}
-.att-chip.overdue{background:var(--red);color:var(--white);}
+/* نافذة حضور الأسبوع في جدول التقييم */
+.att-pop-btn{border:1px solid #e5e0ee;background:#f7f5fb;border-radius:8px;padding:2px 7px;cursor:pointer;color:var(--primary,#3b2b5a);font-size:11px;line-height:1;}
+.att-pop{position:absolute;z-index:60;background:#fff;border:1px solid #e5e0ee;border-radius:12px;box-shadow:0 10px 30px rgba(30,10,60,.18);padding:10px 12px;min-width:200px;}
+.att-pop-head{display:flex;align-items:center;gap:8px;border-bottom:1px solid #eee;padding-bottom:6px;margin-bottom:6px;}
+.att-pop-head small{color:var(--muted,#6b6480);}
+.att-pop-x{margin-inline-start:auto;border:0;background:none;cursor:pointer;color:#999;font-size:13px;}
+.att-pop-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 0;font-size:12px;}
