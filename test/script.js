@@ -2302,13 +2302,11 @@ function attTodayRec(){
   );
 }
 
-/* نافذة التحضير: تفتح قبل بداية الدوام بـ30 دقيقة وتغلق بعده بساعتين */
+/* نافذة التحضير: للجميع من 7:30 صباحًا حتى 12:30 ظهرًا */
 function attWindow(tid){
-  const cfg=attCourseCfg(tid);
-  const [h,m]=cfg.startTime.split(':').map(Number);
   const now=new Date();
-  const open=new Date(); open.setHours(h,m-30,0,0);
-  const close=new Date(); close.setHours(h,m+120,0,0);
+  const open=new Date(); open.setHours(7,30,0,0);
+  const close=new Date(); close.setHours(12,30,0,0);
   const fmt=d=>d.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
   if(now<open) return {state:'before',openTxt:fmt(open)};
   if(now>close) return {state:'closed'};
