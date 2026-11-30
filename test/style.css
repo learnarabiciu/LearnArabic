@@ -1202,7 +1202,8 @@ td.assignee-cell{vertical-align:middle;}
   .mp-fp.done{background:radial-gradient(circle at 35% 30%,#7be3a8,#2f9e5f);color:#fff;}
   .mp-status-pill{background:#dcf5e3;color:#15803d;font-weight:800;font-size:13px;padding:5px 16px;border-radius:999px;display:inline-block;}
   .mp-days{display:flex;gap:6px;justify-content:space-between;margin-top:10px;}
-  .mp-day{flex:1;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:#f1eaf5;color:#8a8296;}
+  .mp-day{flex:1;height:44px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:#f1eaf5;color:#8a8296;line-height:1.15;}
+  .mp-day small{font-size:9px;font-weight:800;}
   .mp-day.g{background:#dcf5e3;color:#15803d;}
   .mp-day.y{background:#fdf3d8;color:#b45309;}
   .mp-day.r{background:#fde2e2;color:#b91c1c;}
