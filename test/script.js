@@ -13242,7 +13242,7 @@ function upItemHtml(u,withDelete,forTeacher){
         ${(forTeacher&&archived)
           ?'<span class="up-archived">محفوظ في Drive</span>'
           :`<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">فتح</button>`}
-        ${withDelete&&!archived?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
+        ${withDelete&&!archived&&!forTeacher?`<button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`:''}
       </div>
     </div>`;
 }
@@ -13347,6 +13347,7 @@ async function upOpen(id){
 }
 
 async function upDelete(id){
+  if(!currentAdmin && !(currentProfile?.role==='admin')){ toast('الحذف متاح للإدارة فقط.',true); return; }
   const u=DATA.teacherUploads.find(x=>x.id===id);
   if(!u) return;
   if(!confirm(`حذف "${u.fileName}"؟`)) return;
@@ -13952,8 +13953,8 @@ function renderTeacherUploads(){
             <div class="up-item-actions">
               ${u.driveFileId
                 ? '<span class="up-archived">محفوظ في Drive</span>'
-                : `<button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('upload',14)}</button>
-                   <button type="button" class="btn ghost small" onclick="upDelete('${u.id}')">${icon('trash',14)}</button>`}
+                : `<span class="up-archived" style="background:#fff7ed;color:#c2410c;">بانتظار النسخ إلى Drive</span>
+                   <button type="button" class="btn ghost small" onclick="upOpen('${u.id}')">${icon('file',14)}</button>`}
             </div>
           </div>`).join('')
         : '<div class="notice">لا توجد أعمال مرفوعة بعد.</div>'}
