@@ -13915,7 +13915,7 @@ function renderTeacherUploads(){
   const tid=currentTeacherId;
   const mine=upTeacherUploads(tid);
   const week=upCurrentWeek(tid);
-  const wk=mine.filter(u=>u.week===week);
+  const wk=mine.slice().sort((x,y)=>(y.createdAt||'').localeCompare(x.createdAt||''));
   return panel('رفع أعمالي',`
     <div class="mp-chips" id="upChips">
       ${UPLOAD_CATEGORIES.map((c,i)=>`
@@ -13940,14 +13940,14 @@ function renderTeacherUploads(){
     <input type="file" id="upInputVideo" accept="video/*" capture="environment" hidden onchange="upHandleFiles(this)">
     <input type="file" id="upInputFile" multiple hidden onchange="upHandleFiles(this)">
     <div class="card-inner mp-files">
-      <h3>ملفاتي هذا الأسبوع</h3>
+      <h3>ملفاتي (${wk.length})</h3>
       ${wk.length
         ? wk.map(u=>`
           <div class="up-item">
             <div class="up-item-main">
               <span class="up-fic">${icon(u.mimeType&&u.mimeType.startsWith('image')?'camera':'file',18)}</span>
               <span class="up-name">${esc(u.fileName)}</span>
-              <span class="up-meta">${esc(upCatLabel(u.category))} · ${upFmtSize(u.sizeBytes)}</span>
+              <span class="up-meta">${esc(upCatLabel(u.category))} · أسبوع ${u.week} · ${upFmtSize(u.sizeBytes)}</span>
             </div>
             <div class="up-item-actions">
               ${u.driveFileId
