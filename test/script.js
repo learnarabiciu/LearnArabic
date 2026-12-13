@@ -2733,11 +2733,80 @@ function evWeekTotal(tid,week,group){
   );
 }
 
-function evCumulative(tid){
+/* A file counts once, in the uniquely matching course and calendar week. */
+const evRiyadhDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
+function evDate(iso){
+  const d=new Date(iso||'');
+  if(!Number.isFinite(+d)) return '';
+  const fields=Object.fromEntries(evRiyadhDate.formatToParts(d).map(p=>[p.type,p.value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
 
-  return DATA.teacherScores
-    .filter(r=>r.teacherId===tid)
-    .reduce((s,r)=>s+evWeekTotal(tid,r.week),0);
+function evCourseWindows(tid){
+  const mine=DATA.rooms.filter(r=>r.teacherId===tid&&r.groupName);
+  return [...new Set(mine.map(r=>r.groupName))].map(group=>{
+    const rooms=mine.filter(r=>r.groupName===group);
+    return {group,rooms,start:DATA.rooms.filter(r=>r.groupName===group).map(r=>r.startDate).filter(Boolean).sort()[0],
+      aliases:rooms.map(r=>r.course).filter(Boolean)};
+  });
+}
+
+function evEvidenceScope(windows,date,label=''){
+  if(!date) return null;
+  const matched=windows.filter(w=>w.start&&w.rooms.some(r=>r.startDate&&r.endDate&&date>=r.startDate&&date<=r.endDate));
+  const byName=matched.filter(w=>w.group===label);
+  const candidates=label?(byName.length?byName:matched.filter(w=>w.aliases.includes(label))):matched;
+  if(candidates.length!==1) return null;
+  const {group,start}=candidates[0];
+  const week=1+Math.floor((Date.parse(date)-Date.parse(start))/604800000);
+  return week>=1&&week<=evGroupWeeks(group)?{group,week}:null;
+}
+
+function evUploadScope(u,windows=evCourseWindows(u.teacherId)){
+  return evEvidenceScope(windows,evDate(u.createdAt),u.course);
+}
+
+function evWeeklyRows(tid){
+  const crit=evCriteria(), windows=evCourseWindows(tid), rows=new Map();
+  const add=(group,week)=>{
+    const key=JSON.stringify([group,week]);
+    if(!rows.has(key)) rows.set(key,{groupName:group,week,scores:{},counts:{},hasAuto:false});
+    return rows.get(key);
+  };
+  DATA.teacherScores.filter(r=>r.teacherId===tid).forEach(r=>{
+    add(r.groupName||'',r.week).scores={...r.scores};
+  });
+  (DATA.teacherUploads||[]).filter(u=>u.teacherId===tid&&crit.some(c=>c.key===u.category)).forEach(u=>{
+    const scope=evUploadScope(u,windows);
+    if(!scope||evShortCourseTeacher(tid,scope.group)) return;
+    const row=add(scope.group,scope.week);
+    row.counts[u.category]=(row.counts[u.category]||0)+1;
+  });
+  if(crit.some(c=>c.key==='attendance'||c.key==='punctual')){
+    (DATA.attendance||[]).filter(r=>r.teacherId===tid).forEach(r=>{
+      const scope=evEvidenceScope(windows,r.date);
+      if(scope&&!evShortCourseTeacher(tid,scope.group)) add(scope.group,scope.week);
+    });
+  }
+  return [...rows.values()].map(r=>{
+    if(r.groupName&&!evShortCourseTeacher(tid,r.groupName)){
+      crit.forEach(c=>{
+        if(r.scores[c.key]!==undefined&&r.scores[c.key]!==null&&r.scores[c.key]!=='') return;
+        const n=r.counts[c.key]||0;
+        const v=(c.key==='attendance'||c.key==='punctual')?evAttAutoScore(tid,r.week,r.groupName):(n>=2?5:n===1?3:null);
+        if(v!=null){ r.scores[c.key]=Math.min(Number(c.max)||5,v); r.hasAuto=true; }
+      });
+    }
+    return r;
+  });
+}
+
+function evRowTotal(row){
+  return evCriteria().reduce((sum,c)=>sum+(Number(row.scores?.[c.key])||0),0);
+}
+
+function evCumulative(tid){
+  return evWeeklyRows(tid).reduce((sum,row)=>sum+evRowTotal(row),0);
 }
 
 function evMaxPerWeek(){
@@ -3262,16 +3331,13 @@ function evDraftWeek(week,group){
 
   if(!evDraft[key]) evDraft[key]={};
 
-  evTeachersSorted().forEach(t=>{
-
-    /* الدرجات المحفوظة تملأ الفراغ، والمدخلات اليدوية تبقى */
-    evDraft[key][t.id]={
+  const draft={};
+  evTeachersSorted(evCourseTeachers(group)).forEach(t=>{
+    /* القيم التلقائية تُحسب من جديد، والمدخلات اليدوية غير المحفوظة تبقى في المسودة فقط. */
+    const d0=draft[t.id]={
       ...(evScoreRow(t.id,week,group)?.scores||{}),
       ...(evDraft[key][t.id]||{})
     };
-
-    /* تعبئة تلقائية لكل المعايير (لا تمس درجة محفوظة أو مدخلة) */
-    const d0=evDraft[key][t.id];
 
     evCriteria().forEach(c=>{
       if(d0[c.key]===undefined || d0[c.key]===null || d0[c.key]===''){
@@ -3281,7 +3347,7 @@ function evDraftWeek(week,group){
     });
   });
 
-  return evDraft[key];
+  return draft;
 }
 
 function evDraftTotal(tid,week,group){
@@ -3300,20 +3366,23 @@ function evAttWeekDays(tid,week,group){
   const gRooms=
     DATA.rooms.filter(r=>r.groupName===group);
 
-  const start=
-    gRooms.map(r=>r.startDate).filter(Boolean).sort()[0]
-    || attCourseCfg(tid).startDate;
+  const start=gRooms.map(r=>r.startDate).filter(Boolean).sort()[0];
+  const assigned=gRooms.filter(r=>r.teacherId===tid&&r.startDate&&r.endDate);
+  if(!start || !assigned.length || !(week>0)) return [];
 
-  if(!start || !(week>0)) return [];
-
-  const base=new Date(start+'T12:00:00');
-  base.setDate(base.getDate()+(week-1)*7);
+  const base=Date.parse(start)+(week-1)*604800000;
 
   const cfg=attCourseCfg(tid);
   const [h,m]=cfg.startTime.split(':').map(Number);
 
   const now=new Date();
-  const todayIso=attLocalDate();
+  const todayIso=evDate(now);
+  const windows=evCourseWindows(tid);
+  const localMinute=d=>{
+    const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);
+    const [hour,minute]=clock.split(':').map(Number);
+    return hour*60+minute;
+  };
 
   const names=['أحد','اثنين','ثلاثاء','أربعاء','خميس'];
 
@@ -3321,14 +3390,13 @@ function evAttWeekDays(tid,week,group){
 
   for(let i=0;i<7;i++){
 
-    const d=new Date(base);
-    d.setDate(d.getDate()+i);
-
-    const dow=d.getDay();
+    const d=new Date(base+i*86400000);
+    const dow=d.getUTCDay();
     if(dow===5||dow===6) continue;
 
-    const iso=attLocalDate(d);
+    const iso=d.toISOString().slice(0,10);
     if(iso>todayIso) break;
+    if(evEvidenceScope(windows,iso)?.group!==group) continue;
 
     const rec=
       (DATA.attendance||[]).find(
@@ -3339,19 +3407,17 @@ function evAttWeekDays(tid,week,group){
 
     if(rec){
 
-      st=attStatus(rec);
+      const min=localMinute(new Date(rec.ts));
+      st=min<=h*60+m+cfg.graceMinutes?'حاضر':(min<=h*60+m+cfg.absentAfterMinutes?'متأخر':'غائب');
 
       tm=
         new Date(rec.ts).toLocaleTimeString(
-          'ar-SA',{hour:'2-digit',minute:'2-digit'}
+          'ar-SA',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Riyadh'}
         );
 
     }else{
 
-      const cut=new Date(d);
-      cut.setHours(h,m+cfg.absentAfterMinutes,0,0);
-
-      st=(iso<todayIso || now>cut)?'غائب':'لم يسجل';
+      st=(iso<todayIso || localMinute(now)>h*60+m+cfg.absentAfterMinutes)?'غائب':'لم يسجل';
     }
 
     days.push({name:names[dow], st, tm});
@@ -3368,7 +3434,7 @@ function evAutoScore(tid,key,week,group){
   }
 
   if(UPLOAD_CATEGORIES.some(c=>c.key===key)){
-    const n=upCount(tid,key,week);
+    const n=upCount(tid,key,week,group);
     return n>=2?5:(n===1?3:0);
   }
 
@@ -3491,13 +3557,13 @@ function renderEvScoreTable(){
                   data-k="${c.key}"
                   value="${draft[t.id]?.[c.key]??''}"
                   oninput="evOnScore(this)">
-                ${upCount(t.id,c.key,evWeek)?`
+                ${upCount(t.id,c.key,evWeek,evGroup)?`
                 <button
                   type="button"
                   class="up-badge"
                   title="أعمال مرفوعة من المنصة"
                   onclick="upOpenList('${t.id}','${c.key}')">
-                  ${icon('file',11)} ${upCount(t.id,c.key,evWeek)}
+                  ${icon('file',11)} ${upCount(t.id,c.key,evWeek,evGroup)}
                 </button>`:''}
                 ${c.key==='attendance'?`
                 <button
@@ -3562,7 +3628,10 @@ function evOnScore(inp){
 
   v=Math.max(0,Math.min(max,v));
 
-  evDraftWeek(evWeek,evGroup)[inp.dataset.t][inp.dataset.k]=v;
+  const key=(evGroup||'')+'|'+evWeek;
+  evDraft[key]??={};
+  evDraft[key][inp.dataset.t]??={};
+  evDraft[key][inp.dataset.t][inp.dataset.k]=v;
 
   const cell=
     document.querySelector(
@@ -4043,31 +4112,21 @@ function evWinnerCard(label,item){
 
 function renderEvBoard(){
 
-  const crit=evCriteria();
-
-  const maxCrit=
-    crit.reduce((s,c)=>s+(Number(c.max)||0),0)||1;
-
-  const rowTotal=r=>
-    crit.reduce((a,c)=>a+(Number(r.scores?.[c.key])||0),0);
-
+  const maxCrit=evMaxPerWeek();
   const rows=DATA.teachers.map(t=>{
-
-    const mine=DATA.teacherScores.filter(r=>r.teacherId===t.id);
-
-    const total=mine.reduce((s,r)=>s+rowTotal(r),0);
-
-    const byCourse={};
-    mine.forEach(r=>{
-      const g=r.groupName||'';
-      byCourse[g]=(byCourse[g]||0)+rowTotal(r);
+    const mine=evWeeklyRows(t.id);
+    const total=mine.reduce((sum,r)=>sum+evRowTotal(r),0);
+    const byCourse=new Map();
+    mine.forEach(r=>byCourse.set(r.groupName,(byCourse.get(r.groupName)||0)+evRowTotal(r)));
+    const courseEvals=DATA.teacherCourseEvals.filter(r=>r.teacherId===t.id);
+    courseEvals.forEach(r=>{if(!byCourse.has(r.groupName)) byCourse.set(r.groupName,null);});
+    const courseLines=[...byCourse].map(([g,v])=>{
+      const manual=courseEvals.find(r=>r.groupName===g);
+      return `${esc(g||'بدون دورة')}${v!=null?' · '+v+' نقطة':''}${manual?' · تقييم الدورة '+manual.score+'/١٠':''}`;
     });
-
     const maxTotal=mine.length*maxCrit;
-
-    const avg=maxTotal?Math.round(total/maxTotal*100):0;
-
-    return {t,total,weeks:mine.length,avg,byCourse};
+    const avg=maxTotal?Math.min(100,Math.round(total/maxTotal*100)):0;
+    return {t,total,weeks:mine.length,avg,courseLines};
   }).sort((a,b)=>b.total-a.total);
 
   const bestM=rows.find(x=>x.t.gender==='m'&&x.total>0);
@@ -4078,8 +4137,7 @@ function renderEvBoard(){
     <div class="ev-board">
 
     <div class="notice">
-      التقويم المستمر يجمع تلقائيًا رصيد كل معلم ومعلمة من تقييماتهم
-      الأسبوعية في كل الدورات، ويتراكم طوال البرنامج — دون أي إدخال يدوي.
+      الرصيد يجمع الدرجات الأسبوعية في كل الدورات. الدرجة المحفوظة تُحتسب كما هي، وتُكمَّل المعايير غير المحفوظة من الملفات والحضور. تقييم الدورة من ١٠ يظهر منفصلًا ولا يُضاف مرة أخرى للرصيد.
     </div>
 
     <div class="winners">
@@ -4103,11 +4161,9 @@ function renderEvBoard(){
           <div class="evm-bar"><i style="width:${x.avg}%"></i></div>
 
           ${
-            Object.keys(x.byCourse).length
+            x.courseLines.length
             ? `<div class="evm-courses">
-                ${Object.entries(x.byCourse).map(([g,v])=>`
-                  <span>${esc(g||'بدون دورة')} · ${v}</span>
-                `).join('')}
+                ${x.courseLines.map(line=>`<span>${line}</span>`).join('')}
               </div>`
             : ''
           }
@@ -4144,11 +4200,9 @@ function renderEvBoard(){
               <td>
                 ${esc(x.t.name)}
                 ${
-                  Object.keys(x.byCourse).length
+                  x.courseLines.length
                   ? `<div class="assignee-cell" style="margin-top:4px;">
-                      ${Object.entries(x.byCourse).map(([g,v])=>`
-                        <span class="assignee-tag">${esc(g||'بدون دورة')}: ${v}</span>
-                      `).join('')}
+                      ${x.courseLines.map(line=>`<span class="assignee-tag">${line}</span>`).join('')}
                     </div>`
                   : ''
                 }
@@ -7063,33 +7117,14 @@ function evWeekType(v){
 }
 
 const EV_RUBRIC_DEFAULT=
-  'الدرجة من 5: 0 = لم يُنفَّذ · 1.5–3 = دون المطلوب · 2.5–4 = جيد · 3.5–5 = ممتاز (الكم 60٪ + الجودة 40٪، والمطلوب 3 عناصر في الأسبوع للدرجة الكاملة)';
+  'الدرجة من 5: ملف واحد = ٣ نقاط، ملفان فأكثر = ٥ نقاط لكل معيار في الأسبوع. الدرجة المحفوظة تُحتسب كما هي.';
 const EV_RUBRIC_ATTEND=
   'الحضور في الموعد = 1 · التأخر = 0.5 · الغياب = 0 (تُحسب من بيانات الحضور عند توفرها)';
 
 function renderTeacherEvals(){
 
-  const t=getTeacher(currentTeacherId);
   const crit=evCriteria();
-  const weeks=evCourseWeeks();
-  const rows=
-    DATA.teacherScores
-      .filter(r=>r.teacherId===currentTeacherId)
-      .map(r=>({...r,scores:{...(r.scores||{})}}))
-      .sort((a,b)=>a.week-b.week);
-
-  /* عرض الدرجات التلقائية للأسبوع الحالي مباشرة (المحفوظ يتقدّم) */
-  const curW=upCurrentWeek(currentTeacherId);
-  const curG=(DATA.rooms.find(r=>r.teacherId===currentTeacherId)||{}).groupName||null;
-  let curRow=rows.find(r=>r.week===curW);
-  let hasAuto=false;
-  if(!curRow){ curRow={week:curW,scores:{}}; rows.push(curRow); }
-  crit.forEach(c=>{
-    if(curRow.scores[c.key]===undefined||curRow.scores[c.key]===null||curRow.scores[c.key]===''){
-      const a=evAutoScore(currentTeacherId,c.key,curW,curG);
-      if(a!==null&&a!==undefined){ curRow.scores[c.key]=a; hasAuto=true; }
-    }
-  });
+  const rows=evWeeklyRows(currentTeacherId).sort((a,b)=>a.groupName.localeCompare(b.groupName,'ar')||a.week-b.week);
 
   const weekCards=
     rows.length
@@ -7100,15 +7135,15 @@ function renderTeacherEvals(){
         const maxTotal=
           crit.reduce((s,c)=>s+(c.max||10),0);
         const pct=maxTotal?Math.round(total/maxTotal*100):0;
-        const wtype=(DATA.evalSettings.weekTypes||{})[r.week]||'تقييم دورة';
+        const wtype=(DATA.evalSettings.weekTypes||{})[r.groupName+'|'+r.week]||'تقييم دورة';
 
         return `
           <div class="card-inner" style="margin-bottom:14px;">
 
             <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              الأسبوع ${r.week}
+              ${r.groupName?esc(r.groupName)+' · ':''}الأسبوع ${r.week}
               <span class="assignee-tag" style="background:#ede9fe;color:#5b21b6;">${esc(wtype)}</span>
-              ${r===curRow&&hasAuto?'<span class="assignee-tag" style="background:#ecfdf5;color:#047857;">تحديث تلقائي</span>':''}
+              ${r.hasAuto?'<span class="assignee-tag" style="background:#ecfdf5;color:#047857;">تحديث تلقائي</span>':''}
               <span style="margin-inline-start:auto;font-size:14px;color:#6b7280;">
                 المجموع: ${total} من ${maxTotal} (${pct}٪)
               </span>
@@ -7161,8 +7196,7 @@ function renderTeacherEvals(){
 
     `
     <div class="notice">
-      ${esc(evCourseName())} · مدة الدورة ${weeks} أسبوعًا.
-      هذه نتائج تقييمك كما اعتمدتها الإدارة.
+      درجاتك الأسبوعية حسب الدورة. تشمل الدرجات المحفوظة وما يُحسب تلقائيًا من الملفات والحضور.
     </div>
 
     ${weekCards}
@@ -13159,7 +13193,8 @@ function mapTeacherUpload(r){
     sizeBytes:Number(r.size_bytes||0),
     week:Number(r.week||1),
     createdAt:r.created_at||'',
-    driveFileId:r.drive_file_id||''
+    driveFileId:r.drive_file_id||'',
+    course:r.course||''
   };
 }
 
@@ -13211,9 +13246,14 @@ function upTeacherUploads(tid){
   return DATA.teacherUploads.filter(u=>u.teacherId===tid);
 }
 
-function upCount(tid,critKey,week){
+function upInWeek(u,week,group){
+  if(!group) return false;
+  const scope=evUploadScope(u);
+  return scope?.group===group&&scope.week===week;
+}
+function upCount(tid,critKey,week,group){
   return DATA.teacherUploads.filter(u=>
-    u.teacherId===tid && u.category===critKey && u.week===week
+    u.teacherId===tid && u.category===critKey && upInWeek(u,week,group)
   ).length;
 }
 
@@ -13366,7 +13406,7 @@ function upOpenList(tid,critKey){
   closeEditModal();
   const t=getTeacher(tid);
   const list=DATA.teacherUploads.filter(u=>
-    u.teacherId===tid && u.category===critKey && u.week===evWeek
+    u.teacherId===tid && u.category===critKey && upInWeek(u,evWeek,evGroup)
   );
   const wrap=document.createElement('div');
   wrap.id='editModal';
