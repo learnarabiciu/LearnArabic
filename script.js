@@ -13211,9 +13211,13 @@ function upTeacherUploads(tid){
   return DATA.teacherUploads.filter(u=>u.teacherId===tid);
 }
 
+function upCriterionKey(category){
+  // Scoring only: keep the original upload section and Drive routing.
+  return category==='assessment'?'nonClass':category;
+}
 function upCount(tid,critKey,week){
   return DATA.teacherUploads.filter(u=>
-    u.teacherId===tid && u.category===critKey && u.week===week
+    u.teacherId===tid && upCriterionKey(u.category)===critKey && u.week===week
   ).length;
 }
 
@@ -13366,7 +13370,7 @@ function upOpenList(tid,critKey){
   closeEditModal();
   const t=getTeacher(tid);
   const list=DATA.teacherUploads.filter(u=>
-    u.teacherId===tid && u.category===critKey && u.week===evWeek
+    u.teacherId===tid && upCriterionKey(u.category)===critKey && u.week===evWeek
   );
   const wrap=document.createElement('div');
   wrap.id='editModal';
