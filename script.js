@@ -6105,6 +6105,7 @@ function renderAdminReports(){
                     onclick="toggleReportCeo('${r.id}')">
                     ${r.sentToCeo?icon('check')+' مُرسل لمدير الأكاديمية — إلغاء':icon('send')+' إرسال لمدير الأكاديمية'}
                   </button>
+                  ${canSaveWrittenReport()&&String(r.content||'').trim()?`<button type="button" class="btn primary small" data-written-report="${esc(r.id)}" onclick="saveWrittenReport(this.dataset.writtenReport)">${icon('download',16)} حفظ التقرير PDF</button>`:''}
                   <button class="btn ghost small" onclick="editReport('${r.id}')">تعديل</button>
 <button
                     class="btn danger small"
@@ -14105,4 +14106,63 @@ function renderTeacherAttendance(){
       </div>
     </div>
   `);
+}
+
+/* Written report PDF. Print/export is local and never modifies or sends a written report. */
+function canSaveWrittenReport(){return currentProfile?.role==='admin' && !!currentUser?.id;}
+function saveWrittenReport(id){
+  if(!canSaveWrittenReport())return;
+  const r=DATA.reports.find(x=>x.id===id);
+  if(!r||!String(r.content||'').trim())return;
+  const child=window.open('','_blank');
+  if(!child){toast('اسمح بفتح نافذة المعاينة ثم أعد المحاولة.',true);return;}
+  const room=getRoom(r.roomId),teacher=getTeacher(r.teacherId);
+  const home=new URL('./',location.href);
+  const d=child.document;
+  d.open();d.write('<!doctype html><html lang="ar-SA" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"></head><body></body></html>');d.close();
+  child.opener=null;
+  d.title='التقرير الأسبوعي'+(teacher?.name?' - '+teacher.name:'');
+  const fontLink=Array.from(document.querySelectorAll('head link[rel=stylesheet]')).find(l=>l.href.includes('fonts.googleapis.com')||l.getAttribute('href')==='/fonts.css');
+  if(fontLink){const l=d.createElement('link');l.rel='stylesheet';l.href=fontLink.href;d.head.append(l);}
+  const st=d.createElement('style');st.textContent=`
+:root{--ink:#2a1533;--purple:#47225c;--deep:#341745;--gold:#f6b132;--soft:#f4eef7;--line:#e8dfeb;--quiet:#66556d}
+*{box-sizing:border-box}html,body{margin:0}body{color:var(--ink);background:#f7f3f8;font:400 16px/1.75 Tajawal,Arial,sans-serif;overflow-wrap:anywhere}
+article{max-width:820px;margin:28px auto 50px;padding:40px 46px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #34174512}
+.actions{max-width:820px;margin:28px auto 0;display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--quiet);font-size:14px}
+button{font:700 15px Tajawal,Arial,sans-serif;border:0;border-radius:9px;background:var(--purple);color:#fff;padding:11px 19px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.brand{display:flex;align-items:center;gap:13px;color:var(--deep);margin-block-end:29px;padding-block-end:15px;border-bottom:1px solid var(--line)}
+.brand img{height:47px;width:47px;object-fit:contain}.brand img:first-child{width:53px}.brand .divider{width:1px;height:32px;background:var(--line)}.brand strong{font:700 16px Cairo,Tajawal,Arial,sans-serif}
+.brand small{display:block;margin-top:-2px;color:var(--quiet);font-size:12px}
+.title{border-inline-start:4px solid var(--gold);padding-inline-start:14px;margin-block-end:24px;break-after:avoid}
+h1{font:800 34px/1.45 Cairo,Tajawal,Arial,sans-serif;letter-spacing:-.012em;color:var(--deep);margin:0}
+.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px;padding:14px 15px;background:var(--soft);border:1px solid var(--line);border-radius:10px;break-inside:avoid}
+.meta > div{min-width:0;border-inline-start:1px solid #decfe5;padding-inline-start:12px}.meta > div:first-child{border:0;padding:0}
+dt{color:var(--quiet);font-size:12px;font-weight:600}dd{font-size:15px;font-weight:700;margin:2px 0 0;direction:rtl;text-align:right;unicode-bidi:isolate}
+h2{font:700 17px/1.6 Cairo,Tajawal,Arial,sans-serif;margin:0 0 8px;color:var(--purple);break-after:avoid}
+.report-body{white-space:pre-wrap;unicode-bidi:plaintext;font-size:16px;line-height:1.95;orphans:3;widows:3}
+footer{border-top:1px solid var(--line);margin-block-start:34px;padding-block-start:11px;color:var(--quiet);font-size:12px;break-inside:avoid}
+@media(max-width:610px){article{margin:14px 9px;padding:24px 20px}.actions{margin:12px 9px 0;align-items:flex-start}.meta{grid-template-columns:1fr 1fr}h1{font-size:25px}.brand img,.brand img:first-child{width:38px;height:38px}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-center{content:counter(page);color:#66556d;font:10pt Tajawal,Arial,sans-serif}}
+@media print{html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}article{margin:0;padding:0;border:0;border-radius:0;box-shadow:none;max-width:none}.actions{display:none}.brand img{height:40px;width:40px}.meta{grid-template-columns:repeat(4,minmax(0,1fr))}.report-body{font-size:12pt}h1{font-size:25pt}}
+`;d.head.append(st);
+  const add=(tag,par,text)=>{const e=d.createElement(tag);if(text!==undefined)e.textContent=String(text);par.append(e);return e;};
+  const actions=add('div',d.body);actions.className='actions';
+  add('span',actions,'اختر «حفظ بتنسيق PDF» في نافذة الطباعة.');
+  const printButton=add('button',actions,'حفظ PDF');printButton.type='button';
+  const wrap=add('article',d.body);
+  const brand=add('header',wrap);brand.className='brand';
+  const logo=add('img',brand);logo.src=new URL('assets/Arabic_logo.png',home);logo.alt='شعار برنامج تعلم العربية';
+  const sep=add('span',brand);sep.className='divider';sep.setAttribute('aria-hidden','true');
+  const org=add('img',brand);org.src=new URL('assets/logo-saqifah.png',home);org.alt='شعار السقيفة';
+  const word=add('div',brand);add('strong',word,'منصة تعلم العربية');add('small',word,'برنامج تعلم العربية · السقيفة');
+  const title=add('div',wrap);title.className='title';add('h1',title,'التقرير الأسبوعي');
+  const m=add('dl',wrap);m.className='meta';
+  const weekValue=r.week==null||r.week===''?null:Number.isFinite(Number(r.week))?new Intl.NumberFormat('ar-SA').format(Number(r.week)):String(r.week);
+  const vals=[['المعلّم / المعلّمة',teacher?.name],['القاعة',room?.name],['الأسبوع',weekValue],['تاريخ التقرير',r.date?fmtDate(r.date):null]];
+  for(const [label,value] of vals){const x=add('div',m);add('dt',x,label);add('dd',x,value||'غير مسجّل');}
+  const section=add('section',wrap);add('h2',section,'نص التقرير');const content=add('div',section,r.content);content.className='report-body';
+  add('footer',wrap,'منصة تعلم العربية · التقارير الأسبوعية');
+  const loaded=Promise.allSettled([d.fonts.ready,...[logo,org].map(x=>x.decode())]);
+  printButton.addEventListener('click',async()=>{await loaded;child.focus();child.print();});
 }
