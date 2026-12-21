@@ -1,5 +1,5 @@
 /* Service worker بسيط: يجلب أحدث نسخة من الإنترنت دائمًا، ويستخدم النسخة المحفوظة فقط عند انقطاع الاتصال */
-const CACHE = 'taallum-arabic-v20';
+const CACHE = 'taallum-arabic-v21';
 const SHELL = ['./', 'index.html', 'style.css', 'script.js', 'platform-export-v1.js', 'export-zip-2.28.0.min.js', 'export-sha256-4.13.0.umd.min.js', 'manifest.json',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png'];
 

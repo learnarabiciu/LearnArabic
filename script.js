@@ -4044,6 +4044,7 @@ function evWinnerCard(label,item){
 
 /* Irshad-only ranking overlay. Does not save scores or change other views. */
 const IS_IRSHAD='مركز الإرشاد';
+const irshadReviewedCycle=Object.freeze({start:'2026-11-29',end:'2026-12-10'});
 const uploadPoints=n=>n>=2?5:n===1?3:0;
 const hasValue=x=>x!==undefined&&x!==null&&x!=='';
 const normGroup=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ');
@@ -4058,10 +4059,10 @@ function irshadInferredUploadUnit(u,rooms=DATA.rooms){
   if(!date || !u.teacherId)return null;
   const matches=rooms.filter(r=>r.teacherId===u.teacherId&&r.startDate&&r.endDate&&r.groupName&&date>=r.startDate&&date<=r.endDate&&(!explicit||normGroup(r.groupName)===explicit));
   if(!matches.length)return null;
-  const uniq=new Map(matches.map(r=>[normGroup(r.groupName)+'|'+r.startDate,r]));
+  const uniq=new Map(matches.map(r=>[normGroup(r.groupName)+'|'+r.startDate+'|'+r.endDate,r]));
   if(uniq.size!==1)return null;
   const r=uniq.values().next().value; const n=Math.floor((dayMillis(date)-dayMillis(r.startDate))/604800000)+1;
-  return n>=1?{group:r.groupName,week:n}:null;
+  return n>=1?{group:r.groupName,week:n,start:r.startDate,end:r.endDate}:null;
 }
 function irshadRankingRows(criteria=evCriteria()){
   const out=DATA.teacherScores.slice();
@@ -4072,7 +4073,7 @@ function irshadRankingRows(criteria=evCriteria()){
   const counts=new Map();
   for(const u of DATA.teacherUploads){
     const a=irshadInferredUploadUnit(u);
-    if(a?.group!==IS_IRSHAD||evShortCourseTeacher(u.teacherId,IS_IRSHAD))continue;
+    if(a?.group!==IS_IRSHAD||a.start!==irshadReviewedCycle.start||a.end!==irshadReviewedCycle.end||evShortCourseTeacher(u.teacherId,IS_IRSHAD))continue;
     const key=upCriterionKey(u.category);
     if(!keys.has(key)||!allowed.has(key))continue;
     const k=JSON.stringify([u.teacherId,a.week]);
