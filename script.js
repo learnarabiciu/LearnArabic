@@ -4041,9 +4041,61 @@ function evWinnerCard(label,item){
   `;
 }
 
+
+/* Irshad-only ranking overlay. Does not save scores or change other views. */
+const IS_IRSHAD='مركز الإرشاد';
+const uploadPoints=n=>n>=2?5:n===1?3:0;
+const hasValue=x=>x!==undefined&&x!==null&&x!=='';
+const normGroup=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ');
+const riDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'});
+const dayMillis=d=>Date.parse(d+'T00:00:00Z');
+function uploadCivilDay(u){
+  const ts=new Date(u.createdAt); if(!Number.isFinite(+ts))return '';
+  const x=Object.fromEntries(riDay.formatToParts(ts).map(p=>[p.type,p.value]));return `${x.year}-${x.month}-${x.day}`;
+}
+function irshadInferredUploadUnit(u,rooms=DATA.rooms){
+  const explicit=normGroup(u.course), date=uploadCivilDay(u);
+  if(!date || !u.teacherId)return null;
+  const matches=rooms.filter(r=>r.teacherId===u.teacherId&&r.startDate&&r.endDate&&r.groupName&&date>=r.startDate&&date<=r.endDate&&(!explicit||normGroup(r.groupName)===explicit));
+  if(!matches.length)return null;
+  const uniq=new Map(matches.map(r=>[normGroup(r.groupName)+'|'+r.startDate,r]));
+  if(uniq.size!==1)return null;
+  const r=uniq.values().next().value; const n=Math.floor((dayMillis(date)-dayMillis(r.startDate))/604800000)+1;
+  return n>=1?{group:r.groupName,week:n}:null;
+}
+function irshadRankingRows(criteria=evCriteria()){
+  const out=DATA.teacherScores.slice();
+  const existing=new Map();
+  out.forEach((r,i)=>{if(r.groupName!==IS_IRSHAD)return;const k=JSON.stringify([r.teacherId,r.week]);existing.set(k,existing.has(k)?-1:i);});
+  const keys=new Set(criteria.map(c=>c.key));
+  const allowed=new Set(UPLOAD_CATEGORIES.map(c=>c.key));
+  const counts=new Map();
+  for(const u of DATA.teacherUploads){
+    const a=irshadInferredUploadUnit(u);
+    if(a?.group!==IS_IRSHAD||evShortCourseTeacher(u.teacherId,IS_IRSHAD))continue;
+    const key=upCriterionKey(u.category);
+    if(!keys.has(key)||!allowed.has(key))continue;
+    const k=JSON.stringify([u.teacherId,a.week]);
+    let q=counts.get(k);
+    if(!q){q={teacherId:u.teacherId,week:a.week,by:new Map()};counts.set(k,q);}
+    q.by.set(key,(q.by.get(key)||0)+1);
+  }
+  for(const [k,{teacherId,week,by}] of counts){
+    const i=existing.get(k);if(i===-1)continue;
+    const saved=i===undefined?null:out[i];
+    const scores={...(saved?.scores||{})};let auto=false;
+    for(const [key,n] of by){if(!hasValue(scores[key])){scores[key]=uploadPoints(n);auto=true;}}
+    if(!auto)continue;
+    const row={...(saved||{}),teacherId,week,groupName:IS_IRSHAD,scores};
+    if(i===undefined)out.push(row);else out[i]=row;
+  }
+  return out;
+}
+
 function renderEvBoard(){
 
   const crit=evCriteria();
+  const rankingRows=irshadRankingRows(crit);
 
   const maxCrit=
     crit.reduce((s,c)=>s+(Number(c.max)||0),0)||1;
@@ -4053,7 +4105,7 @@ function renderEvBoard(){
 
   const rows=DATA.teachers.map(t=>{
 
-    const mine=DATA.teacherScores.filter(r=>r.teacherId===t.id);
+    const mine=rankingRows.filter(r=>r.teacherId===t.id);
 
     const total=mine.reduce((s,r)=>s+rowTotal(r),0);
 
@@ -4079,7 +4131,7 @@ function renderEvBoard(){
 
     <div class="notice">
       التقويم المستمر يجمع تلقائيًا رصيد كل معلم ومعلمة من تقييماتهم
-      الأسبوعية في كل الدورات، ويتراكم طوال البرنامج — دون أي إدخال يدوي.
+      الأسبوعية في كل الدورات. في الإرشاد، تظهر نقاط الرفعات المنسوبة للدورة في أسبوعها، وتبقى الدرجات المحفوظة مقدّمة عليها.
     </div>
 
     <div class="winners">
@@ -13159,7 +13211,8 @@ function mapTeacherUpload(r){
     sizeBytes:Number(r.size_bytes||0),
     week:Number(r.week||1),
     createdAt:r.created_at||'',
-    driveFileId:r.drive_file_id||''
+    driveFileId:r.drive_file_id||'',
+    course:r.course||''
   };
 }
 
