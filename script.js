@@ -13763,6 +13763,7 @@ function renderAdmin(){
   };
   m.innerHTML=(adminTab==='home'?'':mockSubHead('admin'))+views[adminTab]();
   renderMobileBar('admin');
+  if(adminTab==='reports'||adminTab==='uploads')window.platformExportPrepareReports?.(currentUser?.id||null,()=>{if(adminTab==='reports'||adminTab==='uploads')renderAdmin();});
 }
 
 function renderTeacher(){
@@ -13903,7 +13904,11 @@ function renderAdminUploads(){
     const t=getTeacher(tid);
     const files=byT[tid];
     return `<div class="card-inner" style="margin-bottom:12px;">
-      <h3>${esc(t?.name||'معلم')} <span class="hint">${files.length} ${files.length===1?'ملف':'ملفات'}</span></h3>
+      <div class="toolbar" style="justify-content:space-between;align-items:center;margin:0 0 6px;">
+        <h3 style="margin:0;">${esc(t?.name||'معلم')} <span class="hint">${files.length} ${files.length===1?'ملف':'ملفات'}</span></h3>
+        ${window.platformExportDirectoryAllowed?.(currentUser?.id||null)?`<button type="button" class="btn primary small" data-teacher-id="${esc(tid)}" onclick="downloadPlatformFiles(this)">${icon('download',16)} تنزيل الملفات المخزّنة في المنصة</button>`:''}
+      </div>
+      <div class="notice" data-bulk-status aria-live="polite" hidden></div>
       <div class="up-list">${files.map(u=>upItemHtml(u,true)).join('')}</div>
     </div>`;
   }).join(''):'<div class="notice">لا توجد ملفات مرفوعة بعد.</div>');
